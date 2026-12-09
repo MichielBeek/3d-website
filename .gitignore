@@ -3,3 +3,5 @@ dist/
 *.blend1
 .mcp.json
 .claude/settings.local.json
+/models/
+__pycache__/

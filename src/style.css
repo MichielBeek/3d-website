@@ -2,10 +2,10 @@
 @import '@fontsource-variable/instrument-sans';
 
 :root {
-  --ink: #10191c;
-  --cream: #fff1dc;
-  --mint: #e3f2ee;
-  --deep: #0d5068;
+  --ink: #000;
+  --cream: #fff;
+  --mint: #fff;
+  --deep: #000;
   --gutter: clamp(1.25rem, 4.5vw, 5rem);
   --display: 'Unbounded Variable', sans-serif;
 }
@@ -39,7 +39,7 @@ h1, h2, .caption {
 }
 
 /* The opening screen and the pile at the end look alike */
-.pile { height: 100vh; height: 100svh; background: radial-gradient(60vmax 50vmax at 64% 46%, #22393d, var(--ink)) var(--ink); color: var(--cream); overflow: clip; }
+.pile { height: 100vh; height: 100svh; --glow: 1; background: radial-gradient(60vmax 50vmax at 64% 50%, rgb(150 0 0 / calc(var(--glow) * 0.75)), rgb(60 0 0 / calc(var(--glow) * 0.5)) 45%, transparent) var(--ink); color: var(--cream); overflow: clip; }
 .pile .content {
   height: 100%;
   padding: var(--gutter);
@@ -49,7 +49,7 @@ h1, h2, .caption {
   gap: 1rem;
   pointer-events: none;
 }
-h1, .pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
+.content h1, .pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
 .pile p { max-width: 30ch; }
 
 #ribbon { background: var(--mint); overflow: clip; }
@@ -63,7 +63,10 @@ h1, .pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
 h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 #ribbon p { align-self: flex-end; max-width: 30ch; font-size: 1.15em; }
 
-#finale { height: 660vh; background: var(--deep); }
+/* The glow stays still behind the 3D while these two sections scroll */
+#hero, #finale { background-attachment: fixed; }
+#hero { height: 290vh; }
+#finale { --glow: 0.3; height: 800vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
@@ -83,8 +86,9 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 /* No 3D, or the visitor asked for less motion: show everything as a plain page */
 .still #ribbon .content { min-height: 120vh; padding-block: 25vh; }
 .still #finale { height: auto; }
-.still .pin { position: relative; height: auto; min-height: 100vh; padding: 60vh var(--gutter) var(--gutter); display: grid; gap: 2rem; }
+.still #hero { height: auto; }
+.still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 60vh var(--gutter) var(--gutter); display: grid; gap: 2rem; }
 .still .caption { position: static; opacity: 1; max-width: 24ch; font-size: clamp(1.4rem, 2.4vw, 2.2rem); }
 .no-webgl #stage { display: none; }
-.no-webgl .pile { background: var(--ink) url('/cluster.webp') right center / auto min(90vh, 100vw) no-repeat; }
-.no-webgl .pin { padding-top: var(--gutter); min-height: 0; }
+.no-webgl .pile { background: var(--ink) url('/pile.webp') right center / auto min(90vh, 100vw) no-repeat; }
+.no-webgl #finale .pin { padding-top: var(--gutter); min-height: 0; }

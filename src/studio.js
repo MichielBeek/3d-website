@@ -1,11 +1,11 @@
-// A small photo studio: soft light panels in a dark room. The knots reflect it.
+// A small photo studio: soft light panels in a dark room with red lamps. The machines reflect it.
 import * as THREE from 'three'
 
 export function createStudio(renderer) {
   const room = new THREE.Scene()
   const shell = new THREE.Mesh(
     new THREE.SphereGeometry(20, 24, 16),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.035, 0.05, 0.055), side: THREE.BackSide }),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.006, 0.006), side: THREE.BackSide }),
   )
   room.add(shell)
 
@@ -18,11 +18,11 @@ export function createStudio(renderer) {
     m.lookAt(0, 0, 0)
     room.add(m)
   }
-  panel(-7, 8, 7, 8, 6, '#fff3e4', 9) // main softbox, upper left
-  panel(10, 2, 3, 2, 12, '#d8f3ff', 6) // tall strip on the right
-  panel(0, 10, -8, 14, 3, '#ffffff', 6) // hair light from behind
-  panel(0, -10, 4, 14, 8, '#1f7f86', 0.7) // faint teal bounce from below
-  panel(-11, -2, -2, 2, 8, '#ffd9c8', 2.5) // thin warm strip on the left
+  panel(-7, 8, 7, 8, 6, '#ffffff', 8) // main softbox, upper left
+  panel(10, 2, 3, 2.5, 12, '#ff0000', 9) // tall red strip on the right
+  panel(0, 10, -8, 14, 3, '#ff1a10', 9) // red light from behind
+  panel(0, -10, 4, 14, 8, '#ff0000', 0.5) // red bounce from below
+  panel(-11, -2, -2, 2, 8, '#ffffff', 3) // thin white strip on the left
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const texture = pmrem.fromScene(room, 0.02).texture
