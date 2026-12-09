@@ -1,5 +1,6 @@
-"""Builds finale.blend: a band ties itself into a knot, the camera flies through it,
-and a shower of small knots gathers into a pile.
+"""Builds finale.blend. It holds two scenes after each other on the timeline:
+  the film: a band ties itself into a knot and the camera flies through it
+  the pile: small knots gather into a pile (the opening screen of the website)
 
 Run it with:  npm run finale
 That REPLACES finale.blend, so changes made by hand in Blender are lost."""
@@ -11,16 +12,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 
 # ---- Timing, in frames (30 per second) ----
-END = 300
+END = 314
 TIED = 130       # the tip meets the tail
 TIGHT = 160      # the knot has pulled tight
 FLY = 190        # the camera starts moving
 THROUGH = 214    # the camera is inside the knot
-SHOWER = 208     # the small knots appear
+FILM = 216       # the film stops here (also in src/main.js)
+GATHER = 230     # the small knots start to gather, until END (also in src/opening.js)
 # ---- Shape ----
 LOOSE, SNUG, OPEN = 1.5, 1.0, 2.7   # how wide the knot is at each stage
 BONES = 64
-RINGS_PER_BONE = 3
+EXTRA = 3        # spare bones, which close the loop
+RINGS_PER_BONE = 4
 SIDES = 24
 WIDTH, THICKNESS, ROUNDNESS, TWISTS, SIZE = 0.62, 0.36, 2.6, 1, 2.4   # same as build_loop.py
 PILE = Vector((0, 16, 0))           # where the small knots gather
@@ -123,48 +126,48 @@ def power(v):
     return copysign(abs(v) ** (2 / ROUNDNESS), v)
 
 
-verts, faces, colors, owners = [], [], [], []
 
 
-def add_ring(where, shrink):
-    f = where / (BONES - 1)
-    mix = 0.5 - 0.5 * cos(2 * pi * f)
-    col = [BLUE[k] + (AQUA[k] - BLUE[k]) * mix for k in range(3)] + [1.0]
-    for j in range(SIDES):
-        a = 2 * pi * j / SIDES
-        verts.append((WIDTH * unit * power(cos(a)) * shrink, where * span, THICKNESS * unit * power(sin(a)) * shrink))
-        colors.append(col)
-        owners.append(where)
+def strip(name, rings, capped):
+    """A straight strip. rings is a list of (position counted in bones, thickness)."""
+    verts, faces, colors, owners = [], [], [], []
+    for where, shrink in rings:
+        mix = 0.5 - 0.5 * cos(2 * pi * where / (BONES - 1))
+        col = [BLUE[k] + (AQUA[k] - BLUE[k]) * mix for k in range(3)] + [1.0]
+        for j in range(SIDES):
+            a = 2 * pi * j / SIDES
+            verts.append((WIDTH * unit * power(cos(a)) * shrink, where * span, THICKNESS * unit * power(sin(a)) * shrink))
+            colors.append(col)
+            owners.append(where)
+    total = len(rings)
+    for i in range(total - 1):
+        for j in range(SIDES):
+            k = (j + 1) % SIDES
+            faces.append((i * SIDES + j, (i + 1) * SIDES + j, (i + 1) * SIDES + k, i * SIDES + k))
+    if capped:
+        faces.append(tuple(range(SIDES)))
+        faces.append(tuple(reversed(range((total - 1) * SIDES, total * SIDES))))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.polygons.foreach_set("use_smooth", [len(p.vertices) == 4 for p in mesh.polygons])
+    # The strip is a tube around its own middle, so its faces must look away from that line
+    side_face = mesh.polygons[0]
+    mid_y = Vector((0, side_face.center.y, 0))
+    if side_face.normal.dot(side_face.center - mid_y) < 0:
+        mesh.flip_normals()
+    attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    for i, c in enumerate(colors):
+        attr.data[i].color = c
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    return obj, owners
 
 
-# Slightly rounded ends
 ends = [(0.0, 0.90), (0.05, 0.97), (0.12, 1.0)]
-for where, shrink in ends:
-    add_ring(where, shrink)
-for i in range(1, rings - 1):
-    add_ring(i / RINGS_PER_BONE, 1)
-for where, shrink in reversed(ends):
-    add_ring(BONES - 1 - where, shrink)
-total = len(verts) // SIDES
-for i in range(total - 1):
-    for j in range(SIDES):
-        k = (j + 1) % SIDES
-        faces.append((i * SIDES + j, (i + 1) * SIDES + j, (i + 1) * SIDES + k, i * SIDES + k))
-faces.append(tuple(range(SIDES)))
-faces.append(tuple(reversed(range((total - 1) * SIDES, total * SIDES))))
-
-mesh = bpy.data.meshes.new("Band")
-mesh.from_pydata(verts, [], faces)
-mesh.polygons.foreach_set("use_smooth", [len(p.vertices) == 4 for p in mesh.polygons])
-attr = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-for i, c in enumerate(colors):
-    attr.data[i].color = c
-import bmesh
-bm = bmesh.new()
-bm.from_mesh(mesh)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-bm.to_mesh(mesh)
-bm.free()
+middle = [(i / RINGS_PER_BONE, 1) for i in range(1, rings - 1)]
+band, band_owners = strip("Band", ends + middle + [(BONES - 1 - w, t) for w, t in reversed(ends)], True)
+# The finished knot. It starts and stops one bone further along, where both ends fit exactly.
+loop, loop_owners = strip("Loop", [(1 + i / RINGS_PER_BONE, 1) for i in range(rings)], False)
 
 mat = bpy.data.materials.new("Band Glossy")
 mat.use_nodes = True
@@ -173,16 +176,15 @@ bsdf.inputs["Roughness"].default_value = 0.16
 vc = mat.node_tree.nodes.new("ShaderNodeVertexColor")
 vc.layer_name = "Color"
 mat.node_tree.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
-mesh.materials.append(mat)
-band = bpy.data.objects.new("Band", mesh)
-scene.collection.objects.link(band)
+band.data.materials.append(mat)
+loop.data.materials.append(mat)
 
 arm = bpy.data.armatures.new("Rig")
 rig = bpy.data.objects.new("Rig", arm)
 scene.collection.objects.link(rig)
 bpy.context.view_layer.objects.active = rig
 bpy.ops.object.mode_set(mode="EDIT")
-for i in range(BONES):
+for i in range(BONES + EXTRA):
     b = arm.edit_bones.new(f"B{i:02d}")
     b.head = (0, i * span, 0)
     b.tail = (0, (i + 1) * span, 0)
@@ -190,41 +192,46 @@ for i in range(BONES):
 bpy.ops.object.mode_set(mode="OBJECT")
 arm.display_type = "STICK"
 
-groups = [band.vertex_groups.new(name=f"B{i:02d}") for i in range(BONES)]
-for v, where in enumerate(owners):
-    i = min(int(where), BONES - 2)
-    f = where - i
-    if f < 1:
-        groups[i].add([v], 1 - f, "REPLACE")
-    if f > 0:
-        groups[i + 1].add([v], f, "REPLACE")
-band.parent = rig
-band.modifiers.new("Rig", "ARMATURE").object = rig
+# Every point follows four bones at once (a cubic B-spline), which keeps bends perfectly smooth
+for obj, owners in ((band, band_owners), (loop, loop_owners)):
+    last_bone = BONES - 1 if obj is band else BONES + EXTRA - 1
+    groups = [obj.vertex_groups.new(name=f"B{i:02d}") for i in range(BONES + EXTRA)]
+    for v, where in enumerate(owners):
+        i = int(where)
+        u = where - i
+        share = {}
+        for k, w in ((i - 1, (1 - u) ** 3), (i, 3 * u ** 3 - 6 * u * u + 4), (i + 1, -3 * u ** 3 + 3 * u * u + 3 * u + 1), (i + 2, u ** 3)):
+            k = min(max(k, 0), last_bone)
+            share[k] = share.get(k, 0) + w / 6
+        for k, w in share.items():
+            if w > 0:
+                groups[k].add([v], w, "REPLACE")
+    obj.parent = rig
+    obj.modifiers.new("Rig", "ARMATURE").object = rig
 
 # ---------- Animation ----------
 prefs = bpy.context.preferences.edit
 prefs.keyframe_new_interpolation_type = "LINEAR"
 
 off_screen = next(s for s in (-k * 0.25 for k in range(400)) if at(s)[0].x * unit * LOOSE < -7.5)
-OVERLAP = 0.16   # the two ends sink into each other a little, which hides the join
 tail_from = off_screen - LENGTH
-rest = [Matrix.Translation((0, i * span, 0)).inverted() for i in range(BONES)]
-last = [None] * BONES
+rest = [Matrix.Translation((0, i * span, 0)).inverted() for i in range(BONES + EXTRA)]
+last = [None] * (BONES + EXTRA)
 for b in rig.pose.bones:
     b.rotation_mode = "QUATERNION"
 
-for f in sorted(set(range(0, END + 1, 2)) | {TIED, TIGHT, FLY, THROUGH}):
+for f in sorted(set(range(0, FILM + 1, 2)) | {TIED, TIGHT, FLY, THROUGH}):
     x = min(f / TIED, 1)
-    tail = tail_from * (1 - (0.35 * x + 0.65 * smooth(x))) - OVERLAP
+    tail = tail_from * (1 - (0.35 * x + 0.65 * smooth(x)))
     wide = LOOSE
     if f > TIED:
         wide = LOOSE + (SNUG - LOOSE) * smooth((f - TIED) / (TIGHT - TIED))
     if f > FLY:
         wide = SNUG + (OPEN - SNUG) * smooth((f - FLY) / (THROUGH - 4 - FLY))
-    if f > THROUGH + 16 and f % 20:
-        continue   # out of sight behind the camera from here on
     for i, b in enumerate(rig.pose.bones):
-        p, t, u = at(tail + (LENGTH + OVERLAP) * i / (BONES - 1))
+        # Once tied, the spare bones sit exactly on the first ones
+        k = i - (BONES - 1) if f >= TIED and i >= BONES - 1 else i
+        p, t, u = at(tail + LENGTH * k / (BONES - 1))
         z = u.cross(t)
         p = p * unit * wide
         m = Matrix(((u.x, t.x, z.x, p.x), (u.y, t.y, z.y, p.y), (u.z, t.z, z.z, p.z), (0, 0, 0, 1)))
@@ -257,7 +264,7 @@ scene.collection.objects.link(cam)
 scene.camera = cam
 cam.rotation_euler = (pi / 2, 0, 0)
 keys(cam, "location", [(0, (0, -9.5, 0.3)), (TIED, (0, -7.8, 0)), (TIGHT, (0, -6.6, 0)), (FLY, (0, -6.2, 0)),
-                       (THROUGH, (0, 0, 0)), (THROUGH + 22, (0, 3.4, 0)), (END, (0, 4, 0))])
+                       (THROUGH, (0, 0, 0)), (FILM, (0, 0.6, 0)), (GATHER - 1, (0, 4, 0)), (END, (0, 4, 0))])
 
 # ---------- The small knots ----------
 prefs.keyframe_new_interpolation_type = "LINEAR"
@@ -286,7 +293,7 @@ for n in range(16):
     scene.collection.objects.link(e)
     prev = None
     for k in range(0, len(pile), 2):
-        f = SHOWER + k
+        f = GATHER + k
         x, y, z, qx, qy, qz, qw = pile[k][n]
         e.location = PILE + Vector((x, -z, y))
         q = Quaternion((qw, qx, -qz, qy))
@@ -301,8 +308,15 @@ for n in range(16):
     o.parent = e
     o.material_slots[0].link = "OBJECT"
     o.material_slots[0].material = mats[n % 3]
-    # Invisible until the shower starts
-    for hidden, f in ((True, 0), (False, SHOWER)):
+    # Invisible during the film
+    for hidden, f in ((True, 0), (False, GATHER)):
+        o.hide_viewport = o.hide_render = hidden
+        o.keyframe_insert("hide_viewport", frame=f)
+        o.keyframe_insert("hide_render", frame=f)
+
+# The open band makes way for the finished knot at the moment the ends meet
+for o, switches in ((band, ((False, 0), (True, TIED))), (loop, ((True, 0), (False, TIED), (True, GATHER)))):
+    for hidden, f in switches:
         o.hide_viewport = o.hide_render = hidden
         o.keyframe_insert("hide_viewport", frame=f)
         o.keyframe_insert("hide_render", frame=f)
@@ -321,12 +335,12 @@ scene.world = world
 world.use_nodes = True
 bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
 color = bg.inputs["Color"]
-for f, h in ((0, "#FF5A3C"), (FLY + 8, "#FF5A3C"), (THROUGH + 6, "#10191C")):
+for f, h in ((0, "#0D5068"), (FLY + 8, "#0D5068"), (THROUGH - 2, "#10191C")):
     color.default_value = linear(h)
     color.keyframe_insert("default_value", frame=f)
 scene.view_settings.view_transform = "Standard"
-for f, label in ((0, "Enter"), (TIED, "Tied"), (TIGHT, "Tight"), (FLY, "Fly"), (THROUGH, "Through"), (END, "Pile")):
+for f, label in ((0, "Enter"), (TIED, "Tied"), (TIGHT, "Tight"), (FLY, "Fly"), (THROUGH, "Through"), (FILM, "Film ends"), (GATHER, "Pile"), (END, "Pile done")):
     scene.timeline_markers.new(label, frame=f)
 scene.frame_set(0)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "finale.blend"))
-print("RESULT band length", round(LENGTH * unit, 2), "off-screen at", round(off_screen, 1), "bones", BONES, "verts", len(verts))
+print("RESULT bones", BONES + EXTRA, "verts", len(band.data.vertices), len(loop.data.vertices))

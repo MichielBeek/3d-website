@@ -1,20 +1,20 @@
-// How a small knot looks. Used by the pile on the opening screen and by the film at the end.
+// How a small knot looks. Used by the pile on the opening screen and the pile at the end.
 import * as THREE from 'three'
 
 const COLORS = ['#ff5033', '#fff1dc', '#04636b']
 export const MAX = 16
 
-export function createKnots(geometry, envMap = null, envMapIntensity = 1) {
+export function createKnots(geometry) {
   const centers = Array.from({ length: MAX }, () => new THREE.Vector3(0, 0, 999))
   const uniforms = { uCenters: { value: centers } }
   const m = new THREE.Matrix4()
-  const size = new THREE.Vector3()
+  const one = new THREE.Vector3(1, 1, 1)
   const color = new THREE.Color()
 
   // Half the knots are lacquered, half are satin. Each half is drawn in one go, which is fast.
   const finishes = [
-    new THREE.MeshPhysicalMaterial({ envMap, envMapIntensity, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.07 }),
-    new THREE.MeshStandardMaterial({ envMap, envMapIntensity, roughness: 0.48 }),
+    new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.07 }),
+    new THREE.MeshStandardMaterial({ roughness: 0.48 }),
   ]
   const batches = finishes.map((material) => {
     material.onBeforeCompile = (shader) => {
@@ -59,9 +59,9 @@ export function createKnots(geometry, envMap = null, envMapIntensity = 1) {
   return {
     max: MAX,
     meshes: batches,
-    place(i, position, rotation, scale = 1) {
+    place(i, position, rotation) {
       centers[i].copy(position)
-      batches[i % 2].setMatrixAt(i >> 1, m.compose(position, rotation, size.setScalar(scale)))
+      batches[i % 2].setMatrixAt(i >> 1, m.compose(position, rotation, one))
     },
     hide(i) {
       centers[i].set(0, 0, 999)

@@ -1,4 +1,4 @@
-// The pile of knots on the opening screen.
+// The pile of knots at the end, which you can push around.
 import * as THREE from 'three'
 import { createCollider, fillWithBalls } from './collider.js'
 import { createKnots, MAX } from './knots.js'
