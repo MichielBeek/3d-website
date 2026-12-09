@@ -29,10 +29,10 @@ MACHINES = [
     ("ERST", "ERST", "White", (34801,)),
     ("VL", "VL-350", "Red", (13590,)),
 ]
-TURN = {"QAHV"}                               # machines that stand backwards in their file
-SKIP = {33808, 33772}                         # labels
+SKIP = {33808, 33772,                         # labels
+        16920, 16926, 16932}                  # flat grilles, replaced by real slats in details()
 KIND = {3093: 1, 3057: 1, 3069: 2, 3075: 2, 3099: 1, 3105: 1}   # colour by hand: 0 casing, 1 dark, 2 accent
-KEEP = {3099, 3105}                           # small, but worth showing
+KEEP = {3099, 3105, 16902, 16914, 33880, 34573, 34723}                           # small, but worth showing
 PILE_ONLY = {3093}                            # a solid core that would hide the insides in the film
 SMALL = 60                                    # parts smaller than this (mm) are lettering and screws: left out
 # How far each side moves out, in metres
@@ -65,6 +65,7 @@ MATS = {
     "Black": material("Black", (0.012, 0.012, 0.014), 0.25),
     "Dark": material("Dark", (0.02, 0.02, 0.022), 0.5),
     "Steel": material("Steel", (0.55, 0.55, 0.57), 0.28, 1.0),
+    "RedGloss": material("RedGloss", (0.75, 0.0, 0.0), 0.1),
     "Glow": material("Glow", (1.0, 0.02, 0.01), 0.4, 0.0, 2.0),
 }
 # In the piles one material does everything; the website reads the vertex colours
@@ -341,6 +342,119 @@ def insides(name, w, d, h):
             (pipe, (-0.04, 0.01, 0.02), None, (0, 0.02, 0.06)), (board(name + "_board", 0.09, 0.16), (0.35, 0, 0), None, (0.08, -0.4, 0.1))]
 
 
+# ---------- Details on the outside, modelled after the product photos ----------
+# Colours: casing, line (dark; red on a black machine), accent, black, trim (casing; red on a black machine)
+CASING, LINE, ACCENT, BLACK, TRIM = range(5)
+KIND_COLORS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (0, 0, 0), (1, 1, 0)]
+
+
+def details(name, w, d, h):
+    """Returns {side: function that adds the details of that side to a mesh}. Measured from the machine's middle."""
+    f = -d / 2                                            # where the front is
+
+    def front(x, z, wide, high, slot, y=None, deep=0.004):
+        return lambda bm: box(bm, (x, (f if y is None else y) - deep / 4, z), (wide, deep, high), slot)
+
+    def frame(x, z, wide, high, slot, y, line=0.004):
+        def make(bm):
+            for s in (-1, 1):
+                box(bm, (x + s * wide / 2, y, z), (line, 0.005, high + line), slot)
+                box(bm, (x, y, z + s * high / 2), (wide + line, 0.005, line), slot)
+        return make
+
+    def side_box(s, y, z, deep, high, slot, thick=0.004):
+        return lambda bm: box(bm, (s * w / 2, y, z), (thick, deep, high), slot)
+
+    def many(*parts):
+        def make(bm):
+            for p in parts:
+                p(bm)
+        return make
+
+    if name == "QAHV":
+        y = 0.019 - d / 2                                 # the front panel; only the pipes stick out further
+        z = lambda mm: mm / 1000 - h / 2
+        px = 0.122 - w / 2
+
+        def slats(across, at, length, mid):
+            """Black opening with slats and a wire guard. across: x for the back, y for the sides."""
+            def make(bm):
+                def b(u, v, out, lu, lv, thick, slot):
+                    c = (u, at + out, v) if across == "x" else (at + (out if at > 0 else -out), u, v)
+                    s = (lu, thick, lv) if across == "x" else (thick, lu, lv)
+                    box(bm, c, s, slot)
+                b(mid, z(803), 0.001, length, 1.2, 0.004, BLACK)
+                for k in range(24):
+                    b(mid, z(203) + 1.2 * (k + 0.5) / 24, 0.008, length, 0.024, 0.008, TRIM)
+                for k in range(7):
+                    b(mid + length * (k / 6 - 0.5), z(803), 0.017, 0.006, 1.2, 0.006, LINE)
+                for k in (0, 1):
+                    b(mid, z(203) + 1.2 * k, 0.012, length + 0.02, 0.02, 0.02, TRIM)
+            return make
+
+        def pipes(bm):
+            for mm in (266, 540):
+                ring(bm, (px, y - 0.006, z(mm)), 0.042, 0.014, 0.014, "y", BLACK, 24)
+                ring(bm, (px, y - 0.012, z(mm)), 0.026, 0.008, 0.03, "y", ACCENT, 20)
+            for mm in (310, 400, 490, 590):
+                ring(bm, (px + 0.095, y - 0.001, z(mm)), 0.032, 0.005, 0.004, "y", LINE, 24)
+
+        def guard(bm):
+            cy = 0.399 - d / 2
+            for r in (0.08, 0.155, 0.23, 0.305):
+                ring(bm, (0, cy, h / 2 + 0.006), r, 0.007, 0.006, "z", TRIM, 36)
+            for k in range(6):
+                a = pi * k / 6
+                q = bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation((0, cy, h / 2 + 0.004)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Diagonal((0.63, 0.008, 0.005, 1)))
+                add(bm, {fc for v in q["verts"] for fc in v.link_faces}, TRIM)
+        return {
+            "front": many(front(0, z(860), 1.11, 0.008, LINE, y), front(0, z(1490), 1.11, 0.006, LINE, y), front(0, z(186), 1.11, 0.006, LINE, y),
+                          front(-0.554, z(840), 0.005, 1.3, LINE, y), front(0.554, z(840), 0.005, 1.3, LINE, y),
+                          front(0.26, z(1190), 0.085, 0.07, ACCENT, y), frame(px + 0.055, z(425), 0.23, 0.46, LINE, y), pipes),
+            "back": slats("x", d / 2, 1.1, 0), "left": slats("y", -w / 2, 0.448, 0.0785), "right": slats("y", w / 2, 0.448, 0.0785), "top": guard,
+        }
+    if name == "ERST":
+        z = lambda mm: mm / 1000 - h / 2
+        x = lambda mm: mm / 1000 - w / 2
+
+        def gauge(bm):
+            ring(bm, (x(55.5), f - 0.002, z(1524)), 0.02, 0.005, 0.008, "y", BLACK, 24)
+            cyl(bm, (x(55.5), f - 0.001, z(1524)), 0.015, 0.004, "y", CASING, 24)
+            box(bm, (x(58), f - 0.004, z(1528)), (0.003, 0.003, 0.014), ACCENT)
+
+        def rail(bm):
+            cyl(bm, (0, f - 0.012, z(52)), 0.012, w * 0.8, "x", LINE, 12)
+        seams = lambda s: many(side_box(s, f + 0.03, z(815), 0.004, 1.56, LINE), side_box(s, 0.015, z(1585), d * 0.9, 0.004, LINE), side_box(s, 0.015, z(60), d * 0.9, 0.004, LINE))
+        return {"front": many(frame(x(90), z(1457), 0.125, 0.205, LINE, f), front(x(90), z(1450), 0.08, 0.046, BLACK), front(x(90), z(1450), 0.07, 0.036, ACCENT, f - 0.002), gauge,
+                              front(0, z(1588), w * 0.98, 0.004, LINE), front(0, z(90), w * 0.98, 0.004, LINE), rail),
+                "left": seams(-1), "right": seams(1)}
+    if name == "EHSE":
+        z = lambda mm: mm / 1000 - h / 2
+        x = lambda mm: mm / 1000 - w / 2
+
+        def gauge(bm):
+            ring(bm, (x(503), f - 0.002, z(372)), 0.021, 0.005, 0.008, "y", BLACK, 24)
+            cyl(bm, (x(503), f - 0.001, z(372)), 0.016, 0.004, "y", CASING, 24)
+            box(bm, (x(506), f - 0.004, z(376)), (0.003, 0.003, 0.014), ACCENT)
+
+        def flank(s):
+            slots = [side_box(s, 0.075, z(1030 - 13 * k), 0.11, 0.005, BLACK) for k in range(5)] + [side_box(s, 0.075, z(200 - 13 * k), 0.11, 0.005, BLACK) for k in range(5)]
+            return many(*slots, side_box(s, f + 0.03, z(575), 0.004, 0.93, LINE))
+        return {"front": many(frame(x(476), z(430), 0.13, 0.17, LINE, f), front(x(476), z(473), 0.096, 0.05, BLACK), front(x(476), z(473), 0.084, 0.038, ACCENT, f - 0.002), gauge,
+                              front(0, z(125), w * 0.97, 0.004, LINE, f + 0.002)),
+                "left": flank(-1), "right": flank(1)}
+    if name == "MSZ":
+        def intake(bm):
+            for k in range(6):
+                box(bm, (-0.3 + k * 0.12, 0.0, h / 2), (0.1, 0.13, 0.003), BLACK)
+
+        def outlet(bm):
+            box(bm, (0, -0.045, 0.034 - h / 2), (w * 0.82, 0.075, 0.004), BLACK)
+            box(bm, (0, -0.05, 0.03 - h / 2), (w * 0.8, 0.012, 0.006), LINE)
+        return {"front": lambda bm: box(bm, (0, f + 0.012, 0.187 - h / 2), (w * 0.97, 0.014, 0.0085), BLACK), "top": intake, "bottom": outlet}
+    return {}
+
+
 # ---------- Animation helpers ----------
 def key(obj, prop, frame, value):
     setattr(obj, prop, value)
@@ -377,10 +491,19 @@ for name, pattern, casing, body in MACHINES:
     lo = Vector([min(v[2][a] for v in keep.values()) for a in range(3)])
     hi = Vector([max(v[3][a] for v in keep.values()) for a in range(3)])
     mid = (lo + hi) / 2
-    flip = Vector((-1, -1, 1) if name in TURN else (1, 1, 1))
-    move = lambda p: (Vector(p) - mid) / 1000 * flip
-    loaded[name] = {n: (k, [[[move(p) for p in l] for l in ls] for ls in f], *bounds([move(a), move(b)])) for n, (k, f, a, b) in keep.items()}
+    move = lambda p: (Vector(p) - mid) / 1000
+    loaded[name] = {n: (k, [[[move(p) for p in l] for l in ls] for ls in f], move(a), move(b)) for n, (k, f, a, b) in keep.items()}
     sizes[name] = (hi - lo) / 1000
+
+def soften(bm):
+    """Rounds the long, sharp edges a little, so they catch the light."""
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00015)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges, delimit={"MATERIAL"})
+    edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_length() > 0.2 and e.calc_face_angle() > 1
+             and all(fc.calc_area() > 0.02 for fc in e.link_faces)]
+    bmesh.ops.bevel(bm, geom=edges, offset=0.007, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+
 
 # ---------- The machines for the piles ----------
 for i, (name, _, casing, body) in enumerate(MACHINES):
@@ -388,7 +511,10 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
     for k, faces, lo, hi in loaded[name].values():
         for loops in faces:
             fill(bm, loops, k)
-    o = finish(bm, f"Pile_{name}", [MATS["White"], MATS["Dark"], MATS["Red"]], colors=[(1, 0, 0), (0, 1, 0), (0, 0, 1)])
+    soften(bm)
+    for build in details(name, *sizes[name]).values():
+        build(bm)
+    o = finish(bm, f"Pile_{name}", [MATS["White"]] * 5, colors=KIND_COLORS)
     o.location = (i * 3 - 6, 0, -30)
     # Simple boxes for the collisions: middle and half size, in website axes
     lo, hi = loaded[name][body[0]][2:]
@@ -428,6 +554,7 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
     small = 0.6 if name == "MSZ" else 1
     pieces = []   # (object, place, turn, move, delay)
 
+    shell = MATS["RedGloss" if name == "MSZ" else casing]
     # The casing, split into panels
     faces = [f for n in body for f in loaded[name][n][1]]
     panels = {}
@@ -444,7 +571,7 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
         bm = bmesh.new()
         for loops in fs:
             fill(bm, loops, 0)
-        o = finish(bm, f"{name}_{side}", [MATS[casing]], sheet=0.008)
+        o = finish(bm, f"{name}_{side}", [shell], sheet=0.008)
         pieces.append((o, (0, 0, 0), None, Vector(MOVE[side]) * small, 0))
 
     # Everything else in the file travels with the nearest side, one layer further out
@@ -464,6 +591,14 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
                 fill(bm, loops, k)
         o = finish(bm, f"{name}_{side}_extra{layer}", [MATS[casing], MATS[accent], MATS["Red" if casing != "Red" else "White"]])
         pieces.append((o, (0, 0, 0), None, Vector(MOVE[side]) * small * (1 + 0.45 * layer), 0))
+
+    # Details move along with the panel they sit on
+    line = MATS["Red" if casing == "Black" else "Dark"]
+    for side, build in details(name, w, d, h).items():
+        bm = bmesh.new()
+        build(bm)
+        o = finish(bm, f"{name}_{side}_detail", [shell, line, MATS["Red" if casing != "Red" else "White"], MATS["Dark"], MATS["Red"] if casing == "Black" else shell])
+        pieces.append((o, (0, 0, 0), None, Vector(MOVE[side]) * small, 0))
 
     for o, place, turn, mv in insides(name, w, d, h):
         pieces.append((o, place, turn, Vector(mv), 7))
