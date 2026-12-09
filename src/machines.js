@@ -9,9 +9,9 @@ const BLACK = '#17171a'
 
 // Which machines lie in a pile, and the colour of their casing
 const PILE = [
-  ['QAHV', RED], ['SUZ', WHITE], ['EHSE', BLACK], ['VL', RED], ['MSZ', WHITE], ['SUZ', RED],
-  ['EHSE', WHITE], ['VL', WHITE], ['MSZ', RED], ['QAHV', WHITE], ['SUZ', BLACK], ['EHSE', RED],
-  ['VL', BLACK], ['MSZ', BLACK], ['SUZ', WHITE], ['EHSE', WHITE], ['VL', RED], ['MSZ', RED],
+  ['QAHV', RED], ['ERST', WHITE], ['EHSE', BLACK], ['VL', RED], ['MSZ', WHITE], ['ERST', RED],
+  ['EHSE', WHITE], ['VL', WHITE], ['MSZ', RED], ['QAHV', WHITE], ['ERST', BLACK], ['EHSE', RED],
+  ['VL', BLACK], ['MSZ', BLACK], ['MSZ', WHITE], ['EHSE', WHITE], ['VL', RED], ['MSZ', RED],
 ]
 
 // Reads the models once; both piles share them

@@ -23,14 +23,17 @@ GAP = 0.85                                    # metres between machines
 
 # name, file, colour of the casing, big part that gets split into panels
 MACHINES = [
-    ("MSZ", "MSZ-HR", "Red", 10004),
-    ("EHSE", "EHSE", "White", 34072),
-    ("QAHV", "QAHV", "Black", 16962),
-    ("SUZ", "SUZ", "White", 8291),
-    ("VL", "VL-350", "Red", 13590),
+    ("MSZ", "MSZ-LN", "Red", (3117, 3111)),
+    ("EHSE", "EHSE", "White", (34072,)),
+    ("QAHV", "QAHV", "Black", (16962,)),
+    ("ERST", "ERST", "White", (34801,)),
+    ("VL", "VL-350", "Red", (13590,)),
 ]
 TURN = {"QAHV"}                               # machines that stand backwards in their file
-SKIP = {33808, 33772, 261}                    # labels
+SKIP = {33808, 33772}                         # labels
+KIND = {3093: 1, 3057: 1, 3069: 2, 3075: 2, 3099: 1, 3105: 1}   # colour by hand: 0 casing, 1 dark, 2 accent
+KEEP = {3099, 3105}                           # small, but worth showing
+PILE_ONLY = {3093}                            # a solid core that would hide the insides in the film
 SMALL = 60                                    # parts smaller than this (mm) are lettering and screws: left out
 # How far each side moves out, in metres
 MOVE = {"front": (0, -1.0, 0), "back": (0, 0.8, 0), "left": (-0.3, 0, 0), "right": (0.3, 0, 0), "top": (0, 0, 0.5), "bottom": (0, 0, -0.45)}
@@ -253,11 +256,32 @@ def board(name, w, h):
 def insides(name, w, d, h):
     """Returns (object, place, turn, how far it moves out)."""
     flat = Matrix.Rotation(pi / 2, 4, "X")
-    if name == "SUZ":
-        fins, pipe = coil(name, w * 0.64, h * 0.8, 0.05, 9)
-        return [(fan(name, 0.24, 5, 0.1), (-0.13, -0.06, 0.01), flat, (0, -0.5, 0)), (fins, (-0.1, 0.1, 0), None, (0, 0.42, 0)),
-                (pipe, (-0.1, 0.06, 0), None, (0, 0.12, 0)), (compressor(name + "_comp", 0.085, 0.34), (0.29, 0, -0.2), None, (0.05, -0.28, -0.08)),
-                (board(name + "_board", 0.2, 0.26), (0.29, -0.05, 0.22), None, (0.06, -0.45, 0.15))]
+    if name == "ERST":
+        def tank(bm):
+            cyl(bm, (0, 0, 0), 0.22, 0.9, "z", W, 40)
+            for z, r1, r2 in ((0.48, 0.22, 0.12), (-0.48, 0.12, 0.22)):
+                cyl(bm, (0, 0, z), r1, 0.06, "z", W, 40, r2=r2)
+            for z in (-0.32, 0, 0.32):
+                ring(bm, (0, 0, z), 0.228, 0.02, 0.03, "z", D)
+            cyl(bm, (0, 0, 0.55), 0.03, 0.1, "z", S, 16)
+
+        def spiral(bm):
+            tube(bm, [(0.262 * cos(2 * pi * k / 24), 0.262 * sin(2 * pi * k / 24), -0.4 + 0.8 * k / 216) for k in range(217)], 0.012, G)
+
+        def plates(bm):
+            for k in range(14):
+                box(bm, (0, -0.075 + k * 0.0115, 0), (0.12, 0.006, 0.28), S)
+            for x in (-0.035, 0.035):
+                for z in (-0.1, 0.1):
+                    cyl(bm, (x, -0.1, z), 0.016, 0.05, "y", R, 16)
+
+        def pump(bm):
+            cyl(bm, (0, -0.05, 0), 0.06, 0.1, "y", D)
+            cyl(bm, (0, -0.105, 0), 0.04, 0.02, "y", G)
+            cyl(bm, (0, 0.01, 0), 0.035, 0.2, "z", S)
+        return [(inside(name + "_tank", tank), (0, 0.03, -0.28), None, (0, 0.05, 0)), (inside(name + "_spiral", spiral), (0, 0.03, -0.28), None, (0, 0, 0.78)),
+                (inside(name + "_plates", plates), (-0.13, 0, 0.52), None, (-0.06, -0.42, -0.1)), (inside(name + "_pump", pump), (0.13, 0, 0.5), None, (0.06, -0.5, -0.3)),
+                (board(name + "_board", 0.3, 0.16), (0, -0.2, 0.68), None, (0, -0.5, 0.1))]
     if name == "QAHV":
         fins, pipe = coil(name, w * 0.84, 1.2, 0.07, 12)
         return [(fan(name, 0.36, 7, 0.14), (0, 0, 0.62), None, (0, 0, 0.42)), (fins, (0, 0.22, -0.1), None, (0, 0.42, 0)),
@@ -348,8 +372,8 @@ for name, pattern, casing, body in MACHINES:
     keep = {}
     for n, (k, faces) in parts.items():
         lo, hi = bounds([p for ls in faces for l in ls for p in l])
-        if n not in SKIP and max(hi - lo) >= SMALL:
-            keep[n] = (k, faces, lo, hi)
+        if n not in SKIP and (n in KEEP or max(hi - lo) >= SMALL):
+            keep[n] = (KIND.get(n, k), faces, lo, hi)
     lo = Vector([min(v[2][a] for v in keep.values()) for a in range(3)])
     hi = Vector([max(v[3][a] for v in keep.values()) for a in range(3)])
     mid = (lo + hi) / 2
@@ -367,12 +391,15 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
     o = finish(bm, f"Pile_{name}", [MATS["White"], MATS["Dark"], MATS["Red"]], colors=[(1, 0, 0), (0, 1, 0), (0, 0, 1)])
     o.location = (i * 3 - 6, 0, -30)
     # Simple boxes for the collisions: middle and half size, in website axes
-    lo, hi = loaded[name][body][2:]
+    lo, hi = loaded[name][body[0]][2:]
     s = sizes[name] / 2
     boxes = [(-s, s)]
     if name == "QAHV":
         base = Vector((s.x, s.y, loaded[name][16830][2].z))
         boxes = [(-s, base), tuple(loaded[name][16830][2:])]
+    if name == "ERST":
+        pipes = lambda *ids: bounds([p for n in ids for p in loaded[name][n][2:]])
+        boxes = [(-s, Vector((s.x, s.y, hi.z))), pipes(34507, 34513, 34519, 34525), pipes(34489, 34501)]
     if name == "VL":
         boxes = [(Vector((lo.x, lo.y, -s.z)), hi), (Vector((lo.x + 0.03, lo.y + 0.03, hi.z)), Vector((hi.x - 0.03, hi.y - 0.04, s.z)))]
     out = []
@@ -402,13 +429,17 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
     pieces = []   # (object, place, turn, move, delay)
 
     # The casing, split into panels
-    k, faces, blo, bhi = loaded[name][body]
+    faces = [f for n in body for f in loaded[name][n][1]]
     panels = {}
     for loops in faces:
         normal = Vector()
         for a, b in zip(loops[0], loops[0][1:] + loops[0][:1]):
             normal += a.cross(b)
-        panels.setdefault(side_of(normal), []).append(loops)
+        side = side_of(normal)
+        # Where two casing parts meet, the seam isn't a panel
+        if len(body) > 1 and side in ("top", "bottom") and abs(sum(p.z for p in loops[0]) / len(loops[0])) < h * 0.25:
+            continue
+        panels.setdefault(side, []).append(loops)
     for side, fs in panels.items():
         bm = bmesh.new()
         for loops in fs:
@@ -420,7 +451,7 @@ for i, (name, _, casing, body) in enumerate(MACHINES):
     accent = "Red" if casing == "Black" else "Dark"
     extra = {}
     for n, (k, fs, lo, hi) in loaded[name].items():
-        if n == body:
+        if n in body or n in PILE_ONLY:
             continue
         c, half = (lo + hi) / 2, Vector((w, d, h)) / 2
         side = side_of(Vector([c[a] / half[a] for a in range(3)]))
@@ -467,7 +498,7 @@ scene.camera = cam
 aim = empty("Aim")
 t = cam.constraints.new("TRACK_TO")
 t.target, t.track_axis, t.up_axis = aim, "TRACK_NEGATIVE_Z", "UP_Y"
-far = -width * 1.04
+far = -7.95
 for f, pos, look in (
     (0, (0, far * 1.15, 0.4), (0, 0, -0.5)), (48, (0.3, far, 0.6), (0, 0, 0)), (92, (-2.4, far * 0.92, 2.0), (-0.5, 0, 0.1)),
     (122, (-5.2, -4.2, 1.5), (-2.4, -0.2, 0)), (146, (-5.0, -1.25, 0.25), (0, -0.75, 0)), (198, (2.2, -1.25, 0.15), (4.6, -0.35, 0)),
