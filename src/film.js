@@ -1,8 +1,16 @@
 // The film: five machines come apart, the camera flies through them, and they close again.
 // All movement comes from models/film.blend. "pose" is moved by scrolling, see main.js.
 import * as THREE from 'three'
+import { PRODUCTS } from './products.js'
 
 const FPS = 30
+export const START = 47 // at this frame all machines stand still, closed
+const END = 299 // from this frame on they stand still again
+
+const smooth = (x, a, b) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
 
 // A soft round red glow, drawn on a tiny canvas
 function glowTexture() {
@@ -85,17 +93,86 @@ export function createFilm(gltf, environment, calm) {
   const pose = { frame: 0 }
   let time = 0
 
+  // For the mouse: every machine gets its own holder, so it can move without disturbing the film
+  mixer.setTime(START / FPS)
+  gltf.scene.updateMatrixWorld(true)
+  const machines = PRODUCTS.map(({ machine }) => {
+    const root = gltf.scene.getObjectByName(`Machine_${machine}`)
+    const box = new THREE.Box3()
+    const b = new THREE.Box3()
+    root.traverse((o) => {
+      if (!o.isMesh) return
+      o.geometry.computeBoundingBox()
+      box.union(b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+    })
+    box.applyMatrix4(new THREE.Matrix4().copy(root.matrixWorld).invert())
+    const holder = new THREE.Group()
+    holder.add(...root.children)
+    root.add(holder)
+    return { root, holder, box, amount: 0, pressed: 0 }
+  })
+  const corner = new THREE.Vector3()
+  const toScreen = new THREE.Matrix4()
+  let W = 1
+  let H = 1
+  let idle = 0
+
+  // Tall, narrow screens need a wider view, most of all while the whole row stands still
+  function fit() {
+    const f = pose.frame
+    const row = calm ? 0 : 1 - smooth(f, START + 3, 95) + smooth(f, 255, END)
+    camera.aspect = W / H
+    const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect)
+    camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
+    camera.updateProjectionMatrix()
+  }
+
   return {
     scene,
     camera,
     pose,
     last,
+    hover: -1, // which machine the mouse points at
+    mouse: 0, // -1 (left of the screen) to 1 (right)
+    get ready() {
+      return !calm && ((pose.frame > START - 3 && pose.frame < START + 2) || pose.frame >= END)
+    },
+    press(i) {
+      machines[i].pressed = 1
+    },
+    // The rectangle a machine covers on screen
+    rect(i, w, h) {
+      const { root, box } = machines[i]
+      camera.updateWorldMatrix(true, false)
+      root.updateWorldMatrix(true, false)
+      toScreen.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix).multiply(root.matrixWorld)
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+      for (let k = 0; k < 8; k++) {
+        corner.set(k & 1 ? box.min.x : box.max.x, k & 2 ? box.min.y : box.max.y, k & 4 ? box.min.z : box.max.z).applyMatrix4(toScreen)
+        x0 = Math.min(x0, corner.x); x1 = Math.max(x1, corner.x)
+        y0 = Math.min(y0, corner.y); y1 = Math.max(y1, corner.y)
+      }
+      const pad = 10
+      return { x: ((x0 + 1) / 2) * w - pad, y: ((1 - y1) / 2) * h - pad, w: ((x1 - x0) / 2) * w + pad * 2, h: ((y1 - y0) / 2) * h + pad * 2 }
+    },
     setShadows(on) {
       key.castShadow = on
     },
     update(dt) {
       if (!calm) time += dt
       mixer.setTime(Math.min(pose.frame, last - 0.01) / FPS)
+      // The machine under the mouse grows and turns along with it; the others float a little
+      const ease = 1 - Math.exp(-9 * dt)
+      idle += ((this.ready ? 1 : 0) - idle) * (1 - Math.exp(-5 * dt))
+      machines.forEach((m, i) => {
+        m.amount += ((this.hover === i ? 1 : 0) - m.amount) * ease
+        m.pressed *= Math.exp(-7 * dt)
+        const a = m.amount
+        m.holder.scale.setScalar(1 + a * 0.1 - m.pressed * 0.07)
+        m.holder.rotation.y = a * (Math.sin(time * 1.6) * 0.12 + this.mouse * 0.1)
+        m.holder.position.set(0, idle * Math.sin(time * 1.5 + i * 1.3) * 0.02, a * 0.15)
+      })
+      fit()
       // Fans turn, pipes pulse and sparks drift, also when you don't scroll
       for (const s of spinners) s.rotation.y = time * 2.4
       if (glow) glow.emissiveIntensity = 1.8 + Math.sin(time * 2.2) * 0.6
@@ -105,11 +182,9 @@ export function createFilm(gltf, environment, calm) {
       torch.position.z -= 1
     },
     resize(w, h) {
-      camera.aspect = w / h
-      // Tall, narrow screens need a wider view
-      const zoomOut = Math.max(1, 1.25 / camera.aspect)
-      camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
-      camera.updateProjectionMatrix()
+      W = w
+      H = h
+      fit()
     },
   }
 }

@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createRibbon } from './ribbon.js'
-import { createFilm } from './film.js'
+import { createFilm, START } from './film.js'
+import { createHud } from './hud.js'
 import { prepareMachines } from './machines.js'
 import { createPile } from './pile.js'
 import { createStudio } from './studio.js'
@@ -47,10 +48,11 @@ async function start() {
   opening.look.on = true
   const pile = createPile(kinds, studio, { calm, seed: 11 })
   const film = createFilm(movie, studio, calm)
+  const hud = createHud(el.pin, film, calm)
   const ribbon = createRibbon()
 
   setUpScroll(opening, ribbon, film)
-  setUpPointer(pile, opening)
+  setUpPointer(pile, opening, film)
 
   // ---- Sizes ----
   // Sharpness steps. If the page stutters we drop the shadows, then move right.
@@ -146,6 +148,7 @@ async function start() {
     }
     if (seeFinale) {
       film.update(dt)
+      hud.update(el.pin.clientWidth, el.pin.clientHeight)
       const pin = el.pin.getBoundingClientRect()
       draw(film, calm ? { top: pin.top, height: H } : pin, fin)
     }
@@ -183,24 +186,29 @@ function setUpScroll(opening, ribbon, film) {
     .to('#hero', { '--glow': 0, duration: 0.3 }, 0.7)
 
   // The film: scrolling moves the playhead back and forth.
-  // All numbers below are frame numbers, the same ones as in Blender's timeline.
+  // The numbers are frames, the same ones as in Blender's timeline. At the start and at the end
+  // the film pauses for a while, so you can point at the machines.
+  const PAUSE = 45
+  const PAUSE_END = 35
   const [one, two] = document.querySelectorAll('.caption')
   const show = { opacity: 1, duration: 12, ease: 'power1.inOut' }
   const hide = { opacity: 0, duration: 12, ease: 'power1.inOut' }
   gsap
     .timeline({ scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } })
-    .to(pose, { frame: film.last, duration: film.last, ease: 'none' }, 0)
+    .to(pose, { frame: START, duration: START, ease: 'none' }, 0)
+    .to(pose, { frame: film.last, duration: film.last - START, ease: 'none' }, START + PAUSE)
     .to(one, show, 30)
-    .to(one, hide, 72)
-    .to(two, show, 262)
-    .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, 50)
-    .to('#finale', { '--glow': 0.25, duration: 50, ease: 'sine.inOut' }, 250)
+    .to(one, hide, START + PAUSE + 8)
+    .to(two, show, 262 + PAUSE)
+    .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, 50 + PAUSE)
+    .to('#finale', { '--glow': 0.25, duration: 50, ease: 'sine.inOut' }, 250 + PAUSE)
+    .to({}, { duration: PAUSE_END })
 }
 
-function setUpPointer(pile, opening) {
+function setUpPointer(pile, opening, film) {
   const p = pile.pointer
   const move = (x, y) => {
-    opening.look.x = (x / innerWidth) * 2 - 1
+    opening.look.x = film.mouse = (x / innerWidth) * 2 - 1
     opening.look.y = 1 - (y / innerHeight) * 2
     const r = el.pile.getBoundingClientRect()
     if (!p.active) p.fresh = true

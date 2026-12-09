@@ -16,7 +16,7 @@ from mathutils.geometry import tessellate_polygon
 
 # ---- Timing, in frames (30 per second) ----
 END = 310
-RISE, RISE_STEP, RISE_LEN = 0, 5, 38          # the machines float up
+RISE, RISE_STEP, RISE_LEN = 0, 2, 38          # the machines float up
 OPEN, OPEN_STEP, OPEN_LEN = 48, 12, 36        # they open, left to right
 CLOSE, CLOSE_STEP, CLOSE_LEN = 228, 8, 30     # they close again
 GAP = 0.85                                    # metres between machines
