@@ -29,6 +29,7 @@ MACHINES = [
     ("SUZ", "SUZ", "White", 8291),
     ("VL", "VL-350", "Red", 13590),
 ]
+TURN = {"QAHV"}                               # machines that stand backwards in their file
 SKIP = {33808, 33772, 261}                    # labels
 SMALL = 60                                    # parts smaller than this (mm) are lettering and screws: left out
 # How far each side moves out, in metres
@@ -352,8 +353,9 @@ for name, pattern, casing, body in MACHINES:
     lo = Vector([min(v[2][a] for v in keep.values()) for a in range(3)])
     hi = Vector([max(v[3][a] for v in keep.values()) for a in range(3)])
     mid = (lo + hi) / 2
-    move = lambda p: (Vector(p) - mid) / 1000
-    loaded[name] = {n: (k, [[[move(p) for p in l] for l in ls] for ls in f], move(a), move(b)) for n, (k, f, a, b) in keep.items()}
+    flip = Vector((-1, -1, 1) if name in TURN else (1, 1, 1))
+    move = lambda p: (Vector(p) - mid) / 1000 * flip
+    loaded[name] = {n: (k, [[[move(p) for p in l] for l in ls] for ls in f], *bounds([move(a), move(b)])) for n, (k, f, a, b) in keep.items()}
     sizes[name] = (hi - lo) / 1000
 
 # ---------- The machines for the piles ----------

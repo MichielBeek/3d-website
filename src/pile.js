@@ -6,6 +6,9 @@ import { createPhysics } from './physics.js'
 
 const STEP = 1 / 120 // the physics runs in small, steady steps
 const TUNNEL = 26 // how deep the camera dives
+const SPREAD = 0.9 // how far the pile opens up sideways during the dive
+const HOLE = 1.3 // the opening the camera flies through
+const STRETCH = 10 // how far it stretches in depth
 const GLIDE = 20 // how closely the picture follows the physics; lower is smoother
 
 // Always the same "random" numbers, so the pile looks the same on every visit
@@ -58,7 +61,7 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
       // For the dive: which way it tumbles
       axis: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(),
     }
-    Object.assign(b, { oldPos: b.pos.clone(), oldRot: b.rot.clone(), drawPos: b.pos.clone(), drawRot: b.rot.clone() })
+    Object.assign(b, { oldPos: b.pos.clone(), oldRot: b.rot.clone(), drawPos: b.pos.clone(), drawRot: b.rot.clone(), showPos: b.pos.clone(), showRot: b.rot.clone() })
     return b
   })
   const physics = createPhysics(bodies)
@@ -124,7 +127,7 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
 
       // The dive: machines drift out of the way while the camera flies in between them
       const d = this.dive
-      const open = smooth(d / 0.45)
+      const open = smooth(d / 0.5)
       bodies.forEach((b, i) => {
         p.lerpVectors(b.oldPos, b.pos, between)
         r.copy(b.oldRot).slerp(b.rot, between)
@@ -135,13 +138,15 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
         if (d > 0) {
           const side = Math.hypot(p.x, p.y)
           const angle = side > 0.15 ? Math.atan2(p.y, p.x) : i * 2.4
-          const ring = b.shape.reach + 0.9 + (i % 3) * 0.5
-          const wide = side + (ring - side) * open
-          // They spread out into a long tunnel, so some keep passing until the end
-          const deep = 3 - (((i * 7) % N) / (N - 1)) * TUNNEL
-          p.set(Math.cos(angle) * wide, Math.sin(angle) * wide, p.z + (deep - p.z) * open)
-          r.premultiply(turn.setFromAxisAngle(b.axis, smooth(d) * 2.2))
+          // The whole pile stretches: outwards, and a lot in depth. Every distance only grows,
+          // so machines never pass through each other.
+          const wide = side * (1 + open * SPREAD) + open * HOLE
+          p.set(Math.cos(angle) * wide, Math.sin(angle) * wide, p.z * (1 + open * STRETCH) - open * 12)
+          // They start to tumble once there's room for it
+          r.premultiply(turn.setFromAxisAngle(b.axis, smooth((d - 0.3) / 0.7) * 2.2))
         }
+        b.showPos.copy(p)
+        b.showRot.copy(r)
         machines.place(i, p, r)
       })
       machines.done()

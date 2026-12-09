@@ -3,7 +3,7 @@
 // one machine are checked against the boxes of another, and touching machines push each other apart.
 import * as THREE from 'three'
 
-const GAP = 0.07 // air kept between machines
+const GAP = 0.1 // air kept between machines
 const SPACING = 0.2 // distance between the test points on a surface
 const ROUNDS = 6
 const SOFT = 0.12 // share of an overlap undone per step; lower is calmer
