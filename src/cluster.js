@@ -1,12 +1,13 @@
-// The pile of knots. Each knot behaves like an invisible ball that is pulled to the middle.
+// The pile of knots on the opening screen.
 import * as THREE from 'three'
+import { createCollider, fillWithBalls } from './collider.js'
 
 const COLORS = ['#ff5033', '#fff1dc', '#04636b']
 const MAX = 16
-const RADIUS = 0.98 // size of the invisible ball
-const PULL = 9 // how strongly knots return to the middle
-const MOUSE_RADIUS = 0.55
-const MOUSE_PUSH = 0.35
+const PULL = 5 // how strongly knots return to the middle
+const MOUSE_RADIUS = 0.5
+const MOUSE_PUSH = 160
+const STEP = 1 / 90 // the physics runs in small, steady steps
 
 const random = (() => {
   let s = 11
@@ -16,12 +17,15 @@ const random = (() => {
 export function createCluster(geometry, environment, calm) {
   const scene = new THREE.Scene()
   scene.environment = environment
-  scene.environmentIntensity = 0.45
-  const key = new THREE.DirectionalLight('#ffffff', 2.8)
-  key.position.set(-4, 6, 6)
-  const rim = new THREE.DirectionalLight('#bfefff', 0.8)
-  rim.position.set(5, 2, -5)
-  scene.add(key, rim)
+  scene.environmentIntensity = 1.25
+  const key = new THREE.DirectionalLight('#fff3e4', 3)
+  key.position.set(-4, 7, 7)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  Object.assign(key.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 22 })
+  key.shadow.normalBias = 0.03
+  key.shadow.radius = 5
+  scene.add(key)
 
   const camera = new THREE.PerspectiveCamera(28, 1, 1, 60)
   const bodies = []
@@ -29,23 +33,33 @@ export function createCluster(geometry, environment, calm) {
   const uniforms = { uCenters: { value: centers } }
 
   for (let i = 0; i < MAX; i++) {
-    const dir = new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize()
+    // Start spread out on a big sphere, so no two knots begin inside each other
+    const y = 1 - (2 * (i + 0.5)) / MAX
+    const r = Math.sqrt(1 - y * y)
+    const a = i * 2.39996
     bodies.push({
-      pos: dir.multiplyScalar(calm ? 3 : 7 + random() * 5),
+      pos: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r * 0.8).multiplyScalar(6.5),
       vel: new THREE.Vector3(),
       rot: new THREE.Quaternion().setFromEuler(new THREE.Euler(random() * 6, random() * 6, random() * 6)),
       spin: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(calm ? 0 : 3),
     })
   }
 
-  // Two batches: shiny knots and softer ones. Each batch is drawn in one go, which is fast.
-  const batches = [0.14, 0.42].map((roughness) => {
-    const material = new THREE.MeshStandardMaterial({ roughness })
+  // Half the knots are lacquered, half are satin. Each half is drawn in one go, which is fast.
+  const finishes = [
+    new THREE.MeshPhysicalMaterial({ roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.07 }),
+    new THREE.MeshStandardMaterial({ roughness: 0.48 }),
+  ]
+  const batches = finishes.map((material) => {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
-      // Knots darken where a neighbour is close: a cheap stand-in for real shadows
+      // vAo: folds inside one knot (worked out in Blender). vNear: darkening by neighbouring knots.
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform vec3 uCenters[${MAX}];\nvarying float vShade;`)
+        .replace('#include <common>', `#include <common>
+          uniform vec3 uCenters[${MAX}];
+          attribute float _ao;
+          varying float vAo;
+          varying float vNear;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 wp = (instanceMatrix * vec4(position, 1.0)).xyz;
           vec3 wn = normalize(mat3(instanceMatrix) * normal);
@@ -53,19 +67,24 @@ export function createCluster(geometry, environment, calm) {
           for (int i = 0; i < ${MAX}; i++) {
             if (distance(uCenters[i], instanceMatrix[3].xyz) < 0.001) continue;
             vec3 d = uCenters[i] - wp;
-            float l2 = max(dot(d, d), 0.2);
-            occ += max(dot(wn, d) / sqrt(l2) + 0.25, 0.0) * 0.5 / l2;
+            float l2 = max(dot(d, d), 0.35);
+            occ += max(dot(wn, d) / sqrt(l2) + 0.2, 0.0) * 0.45 / l2;
           }
-          vShade = 1.0 - min(occ * 0.75, 0.88);`)
+          vNear = 1.0 - min(occ * 0.5, 0.75);
+          vAo = _ao;`)
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vShade;')
+        .replace('#include <common>', '#include <common>\nvarying float vAo;\nvarying float vNear;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          reflectedLight.directDiffuse *= vShade;
-          reflectedLight.indirectDiffuse *= vShade;
-          reflectedLight.directSpecular *= vShade;
-          reflectedLight.indirectSpecular *= vShade;`)
+          float ao = vAo * vAo * vNear;
+          reflectedLight.indirectDiffuse *= ao;
+          reflectedLight.indirectSpecular *= ao;
+          reflectedLight.directDiffuse *= mix(1.0, vAo, 0.5);
+          #ifdef USE_CLEARCOAT
+            clearcoatSpecularIndirect *= ao;
+          #endif`)
     }
     const mesh = new THREE.InstancedMesh(geometry, material, MAX / 2)
+    mesh.castShadow = mesh.receiveShadow = true
     mesh.frustumCulled = false
     scene.add(mesh)
     return mesh
@@ -76,93 +95,67 @@ export function createCluster(geometry, environment, calm) {
     b.mesh.setColorAt(b.slot, new THREE.Color(COLORS[i % 3]))
   })
 
+  const collider = createCollider(fillWithBalls(geometry), bodies)
   let count = MAX
+  let worst = 0
   const pointer = { x: 0, y: 0, active: false, fresh: true }
   const mouse = new THREE.Vector3()
   const lastMouse = new THREE.Vector3()
   const mouseVel = new THREE.Vector3()
   const ray = new THREE.Vector3()
   const a = new THREE.Vector3()
-  const b = new THREE.Vector3()
   const q = new THREE.Quaternion()
   const m = new THREE.Matrix4()
   const one = new THREE.Vector3(1, 1, 1)
 
   function step(dt) {
+    for (let i = 0; i < count; i++) {
+      const A = bodies[i]
+      A.vel.addScaledVector(A.pos, -PULL * dt)
+      if (!calm) A.vel.add(a.set(-A.pos.y, A.pos.x, 0).multiplyScalar(0.25 * dt * (i % 2 ? 1 : -1)))
+    }
     if (pointer.active) {
       ray.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position).normalize()
       mouse.copy(camera.position).addScaledVector(ray, -camera.position.z / ray.z)
       if (pointer.fresh) lastMouse.copy(mouse)
       pointer.fresh = false
-      mouseVel.subVectors(mouse, lastMouse).divideScalar(dt).clampLength(0, 40)
+      mouseVel.subVectors(mouse, lastMouse).divideScalar(dt).clampLength(0, 30)
       lastMouse.copy(mouse)
+      collider.poke(count, camera.position, ray, MOUSE_RADIUS, MOUSE_PUSH, mouseVel, dt)
     }
-
     for (let i = 0; i < count; i++) {
       const A = bodies[i]
-      A.vel.addScaledVector(A.pos, -PULL * dt)
-      if (!calm) A.vel.add(a.set(-A.pos.y, A.pos.x, 0).multiplyScalar(0.12 * dt * (i % 2 ? 1 : -1)))
-
-      for (let j = i + 1; j < count; j++) {
-        const B = bodies[j]
-        const n = a.subVectors(A.pos, B.pos)
-        const dist = n.length() || 0.001
-        if (dist >= RADIUS * 2) continue
-        n.divideScalar(dist)
-        const push = (RADIUS * 2 - dist) * 0.5
-        A.pos.addScaledVector(n, push * 0.6)
-        B.pos.addScaledVector(n, -push * 0.6)
-        const rel = b.subVectors(A.vel, B.vel)
-        const into = rel.dot(n)
-        // Grazing contact makes both knots spin
-        const twist = b.clone().addScaledVector(n, -into).cross(n).multiplyScalar(2 * dt)
-        A.spin.add(twist)
-        B.spin.add(twist)
-        if (into < 0) {
-          A.vel.addScaledVector(n, -into * 0.65)
-          B.vel.addScaledVector(n, into * 0.65)
-        }
-      }
-
-      if (pointer.active) {
-        // How far is this knot from the line between the visitor's eye and the mouse?
-        a.subVectors(A.pos, camera.position)
-        a.addScaledVector(ray, -a.dot(ray))
-        const dist = a.length() || 0.001
-        const overlap = RADIUS + MOUSE_RADIUS - dist
-        if (overlap > 0) {
-          a.divideScalar(dist)
-          A.vel.addScaledVector(a, overlap * 60 * dt)
-          A.vel.addScaledVector(mouseVel, MOUSE_PUSH * dt * 10 * Math.min(overlap, 1))
-          b.crossVectors(a, mouseVel)
-          A.spin.addScaledVector(b, -0.25 * dt * 10).add(b.set(a.y, -a.x, 0).multiplyScalar(overlap * 3 * dt))
-        }
-      }
-
-      A.vel.multiplyScalar(Math.exp(-2.4 * dt)).clampLength(0, 18)
-      A.spin.multiplyScalar(Math.exp(-0.9 * dt)).clampLength(0, 7)
+      A.vel.multiplyScalar(Math.exp(-2.4 * dt)).clampLength(0, 6)
+      A.spin.multiplyScalar(Math.exp(-1.4 * dt)).clampLength(0, 4)
       A.pos.addScaledVector(A.vel, dt)
       const speed = A.spin.length()
       if (speed > 1e-4) A.rot.premultiply(q.setFromAxisAngle(a.copy(A.spin).divideScalar(speed), speed * dt)).normalize()
     }
+    worst = collider.solve(count)
   }
 
   // Let the pile settle first when motion should stay low
-  if (calm) for (let i = 0; i < 400; i++) step(1 / 60)
+  if (calm) for (let i = 0; i < 240; i++) step(1 / 60)
 
   let spare = 0
   return {
     scene,
     camera,
     pointer,
+    bodies,
+    ballCount: collider.ballCount,
     get count() { return count },
+    get worst() { return worst },
     setCount(n) {
       count = n
       for (let i = n; i < MAX; i++) centers[i].set(0, 0, 999)
     },
+    setShadows(on) {
+      key.castShadow = on
+    },
     update(dt) {
       spare = Math.min(spare + dt, 0.05)
-      for (; spare >= 1 / 60; spare -= 1 / 60) step(1 / 60)
+      for (; spare >= STEP; spare -= STEP) step(STEP)
       for (let i = 0; i < MAX; i++) {
         const A = bodies[i]
         if (i < count) {
@@ -178,7 +171,7 @@ export function createCluster(geometry, environment, calm) {
       camera.aspect = aspect
       // Wide screens: pile sits right of the headline. Narrow screens: pile sits above it.
       const wide = aspect > 1
-      camera.position.z = wide ? 14.5 : 17 / Math.max(aspect, 0.5) * 0.72
+      camera.position.z = wide ? 14.5 : (17 / Math.max(aspect, 0.5)) * 0.72
       camera.setViewOffset(w, h, wide ? -w * 0.13 : 0, wide ? 0 : h * 0.12, w, h)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()

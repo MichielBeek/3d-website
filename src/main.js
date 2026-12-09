@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createCluster } from './cluster.js'
 import { createRibbon } from './ribbon.js'
 import { createFinale } from './finale.js'
+import { createStudio } from './studio.js'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -31,6 +32,8 @@ async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.autoClear = false
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.setScissorTest(true)
 
   const loader = new GLTFLoader()
@@ -46,7 +49,7 @@ async function start() {
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
 
-  const cluster = createCluster(light.geometry, environment, calm)
+  const cluster = createCluster(light.geometry, createStudio(renderer), calm)
   const ribbon = createRibbon()
   const finale = createFinale(full, environment, calm)
 
@@ -54,9 +57,10 @@ async function start() {
   setUpPointer(cluster)
 
   // ---- Sizes ----
-  // Sharpness steps. If the page stutters we move one step to the right.
+  // Sharpness steps. If the page stutters we drop the shadows, then move right.
   const SHARPNESS = [1, 0.8, 0.65]
   let level = 0
+  let shadows = true
   let W = 0
   let H = 0
   let dirty = true
@@ -98,7 +102,10 @@ async function start() {
     const average = total / frames
     frames = total = 0
     if (average < 22) return
-    if (level < SHARPNESS.length - 1) {
+    if (shadows) {
+      shadows = false
+      cluster.setShadows(false)
+    } else if (level < SHARPNESS.length - 1) {
       level++
       resize()
     } else if (cluster.count > 8) cluster.setCount(cluster.count - 4)

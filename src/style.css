@@ -38,7 +38,7 @@ h1, h2, .caption {
   text-wrap: balance;
 }
 
-#hero { height: 100vh; height: 100svh; background: var(--ink); color: var(--cream); overflow: clip; }
+#hero { height: 100vh; height: 100svh; background: radial-gradient(60vmax 50vmax at 64% 46%, #22393d, var(--ink)) var(--ink); color: var(--cream); overflow: clip; }
 #hero .content {
   height: 100%;
   padding: var(--gutter);
