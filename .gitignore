@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.blend1
+.mcp.json
+.claude/settings.local.json
