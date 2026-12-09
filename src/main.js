@@ -25,7 +25,7 @@ start().catch((error) => {
   console.warn('Showing the page without 3D:', error)
   root.classList.add('still', 'no-webgl')
   ScrollTrigger.getAll().forEach((t) => t.kill())
-  gsap.set('.caption', { clearProps: 'all' })
+  gsap.set('.caption, #finale', { clearProps: 'all' })
 })
 
 async function start() {
@@ -37,21 +37,19 @@ async function start() {
   renderer.setScissorTest(true)
 
   const loader = new GLTFLoader()
-  const load = async (name) => {
-    const { scene } = await loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)
-    let found
-    scene.traverse((o) => { if (o.isMesh) found ??= o })
-    return found
-  }
-  const [light, full] = await Promise.all([load('loop-light'), load('loop')])
+  const load = (name) => loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)
+  const [small, film] = await Promise.all([load('loop-light'), load('finale')])
+  let knot
+  small.scene.traverse((o) => { if (o.isMesh) knot ??= o.geometry })
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
 
-  const cluster = createCluster(light.geometry, createStudio(renderer), calm)
+  const studio = createStudio(renderer)
+  const cluster = createCluster(knot, studio, calm)
   const ribbon = createRibbon()
-  const finale = createFinale(full, environment, calm)
+  const finale = createFinale(film, knot, environment, studio)
 
   setUpScroll(ribbon, finale)
   setUpPointer(cluster)
@@ -105,6 +103,7 @@ async function start() {
     if (shadows) {
       shadows = false
       cluster.setShadows(false)
+      finale.setShadows(false)
     } else if (level < SHARPNESS.length - 1) {
       level++
       resize()
@@ -114,6 +113,7 @@ async function start() {
   let last = performance.now()
   let lastScroll = -1
   let lastProgress = -1
+  let lastFrame = -1
   const warmUp = last + 2500
   function frame(now) {
     requestAnimationFrame(frame)
@@ -127,12 +127,13 @@ async function start() {
     const seeHero = visible(hero)
     const seeFinale = visible(fin)
     const seeRibbon = visible(rib)
-    const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress
+    const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress || finale.pose.frame !== lastFrame
     // Nothing changed? Then draw nothing, which saves battery
-    if (!dirty && !moved && !seeHero && (!seeFinale || calm)) return
+    if (!dirty && !moved && !seeHero) return
     dirty = false
     lastScroll = scrollY
     lastProgress = ribbon.progress
+    lastFrame = finale.pose.frame
     if (now > warmUp && (seeHero || seeFinale)) watchSpeed(ms)
 
     renderer.setScissor(0, 0, W, H)
@@ -146,7 +147,7 @@ async function start() {
       draw(ribbon, { top: 0, height: H }, rib)
     }
     if (seeFinale) {
-      finale.update(dt)
+      finale.update()
       const pin = el.pin.getBoundingClientRect()
       draw(finale, calm ? { top: pin.top, height: H } : pin, fin)
     }
@@ -159,7 +160,7 @@ function setUpScroll(ribbon, finale) {
   const pose = finale.pose
   if (calm) {
     ribbon.progress = 1
-    Object.assign(pose, { x: 0, y: 0.2, scale: 0.8, ry: 0.4 })
+    pose.frame = 165 // the finished knot
     return
   }
 
@@ -169,25 +170,26 @@ function setUpScroll(ribbon, finale) {
     scrollTrigger: { trigger: el.ribbon, start: 'top 75%', end: 'bottom 75%', scrub: 0.5 },
   })
 
-  // The finale is one timeline, and scrolling moves the playhead back and forth
-  Object.assign(pose, { x: 0.34, y: 0.05, scale: 0.9, rx: 0.3, ry: -0.8, rz: 0 })
+  // The finale is a film, and scrolling moves the playhead back and forth.
+  // All numbers below are frame numbers, the same ones as in Blender's timeline.
   const [one, two, three] = document.querySelectorAll('.caption')
-  const show = { opacity: 1, duration: 0.35, ease: 'power1.inOut' }
-  const hide = { opacity: 0, duration: 0.35, ease: 'power1.inOut' }
+  const show = { opacity: 1, duration: 14, ease: 'power1.inOut' }
+  const hide = { opacity: 0, duration: 14, ease: 'power1.inOut' }
   gsap
     .timeline({
       defaults: { ease: 'sine.inOut' },
       scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 },
     })
-    .to(one, show, 0.35)
-    .to(pose, { ry: 0.6, duration: 1 }, 0)
-    .to(one, hide, 1.15)
-    .to(pose, { x: -0.36, y: 0, ry: 3.2, rx: -0.5, rz: 0.9, scale: 1.1, duration: 1.4 }, 1)
-    .to(two, show, 2)
-    .to(two, hide, 2.95)
-    .to(pose, { x: 0.28, y: 0, ry: 6.6, rx: 0.15, rz: 0, scale: 1.45, duration: 1.4 }, 2.8)
-    .to(three, show, 3.75)
-    .to({}, { duration: 0.4 }, 4.2)
+    .to(pose, { frame: finale.last, duration: finale.last, ease: 'none' }, 0)
+    .fromTo(pose, { shift: 0.1 }, { shift: -0.14, duration: 36 }, 90)
+    .to(pose, { shift: 0, duration: 22 }, 178)
+    .to(pose, { shift: 0.14, duration: 36 }, 236)
+    .to(one, show, 36)
+    .to(one, hide, 88)
+    .to(two, show, 124)
+    .to(two, hide, 174)
+    .fromTo(el.finale, { backgroundColor: '#ff5a3c' }, { backgroundColor: '#10191c', duration: 22, ease: 'none' }, 198)
+    .to(three, show, 262)
 }
 
 function setUpPointer(cluster) {

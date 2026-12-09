@@ -1,5 +1,5 @@
-"""Exports the object named "Loop" twice: in full detail, and a light copy for the cluster.
-The light copy also stores how much light reaches each spot in its folds (ambient occlusion)."""
+"""Exports a light copy of the object named "Loop" for the cluster.
+It also stores how much light reaches each spot in its folds (ambient occlusion)."""
 import bpy, os, random
 from math import sqrt, sin, cos, pi
 from mathutils import Vector
@@ -16,8 +16,6 @@ def export(obj, name, **extra):
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, name), export_format="GLB",
                               use_selection=True, export_apply=True, export_texcoords=False, **extra)
 
-
-export(o, "loop.glb")
 
 tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
 o.modifiers.new("Light", "DECIMATE").ratio = min(1, 3840 / tris)

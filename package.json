@@ -7,7 +7,8 @@
     "dev": "vite --port 5173 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "models": "node blender/export.mjs"
+    "models": "node blender/export.mjs",
+    "finale": "node blender/export.mjs rebuild"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
