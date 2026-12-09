@@ -4,7 +4,7 @@ import * as THREE from 'three'
 // Handles that steer the curve, as a share of the section's width and height (0,0 = top left).
 // The curve bends towards them without touching them, which keeps it perfectly smooth.
 const HANDLES = [
-  [-0.35, 0.1], [0.2, 0.03], [0.98, 0.05], [1.0, 0.42], [0.42, 0.52], [0.38, 0.2],
+  [-0.5, 0.12], [-0.2, 0.07], [0.25, 0.03], [0.98, 0.05], [1.0, 0.42], [0.42, 0.52], [0.38, 0.2],
   [0.88, 0.22], [0.66, 0.62], [0.02, 0.58], [0.1, 0.95], [0.62, 0.86], [1.35, 0.9],
 ]
 const START = '#4a8cff'
@@ -136,8 +136,8 @@ export function createRibbon() {
     },
     // Keep the ribbon glued to its section while the page scrolls
     update(top, viewW, viewH) {
-      // Run a little past the end so the ragged tip leaves the screen
-      uniforms.uTip.value = this.progress * (uniforms.uLength.value + uniforms.uRadius.value * 3)
+      // Stop exactly at the end of the strip, so the ragged tip is never cut off
+      uniforms.uTip.value = this.progress * uniforms.uLength.value
       mesh.position.y = -top
       camera.right = viewW
       camera.bottom = -viewH

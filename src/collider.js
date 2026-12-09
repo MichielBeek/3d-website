@@ -5,10 +5,11 @@ import * as THREE from 'three'
 const BALL = 0.135 // size of each ball: half the thickness of the band
 const SPACING = 0.18
 const GAP = 0.13 // small air gap kept between knots
-const INERTIA = 0.55 // how hard it is to make a knot spin
+const INERTIA = 0.9 // how hard it is to make a knot spin
 const BOUNCE = 0.1
 const FRICTION = 0.25
 const ROUNDS = 4
+const SOFT = 0.6 // share of an overlap that is undone at once; lower is calmer
 const TOUCH = BALL * 2 + GAP
 const CELL = TOUCH + 0.06 // the search grid is a bit coarser, to catch balls about to touch
 const BUCKETS = 8192
@@ -136,7 +137,7 @@ export function createCollider({ balls, reach }, bodies) {
           const weight = 2 + (na.lengthSq() + nb.lengthSq()) / INERTIA
 
           // Push the two knots apart
-          const fix = (depths[c] / weight) * share
+          const fix = ((depths[c] * SOFT) / weight) * share
           A.pos.addScaledVector(n, fix)
           B.pos.addScaledVector(n, -fix)
           turn(A, na, fix / INERTIA)
@@ -169,22 +170,29 @@ export function createCollider({ balls, reach }, bodies) {
         if (gust > 2) A.vel.addScaledVector(rayOffset.normalize(), gust * 2.2 * dt)
         if (far > reach + radius) continue
         place(i)
-        let best = 0
+        // Blend all the balls the mouse touches, so the push never jumps from one spot to another
+        let sum = 0
+        let deepest = 0
+        n.set(0, 0, 0)
+        ra.set(0, 0, 0)
         for (let k = 0; k < K; k++) {
           v.fromArray(w, (i * K + k) * 3)
           rayOffset.subVectors(v, origin)
           rayOffset.addScaledVector(ray, -rayOffset.dot(ray))
           const d = rayOffset.length()
           const overlap = radius + BALL - d
-          if (overlap <= best || d < 1e-4) continue
-          best = overlap
-          n.copy(rayOffset).divideScalar(d)
-          ra.subVectors(v, A.pos)
+          if (overlap <= 0 || d < 1e-4) continue
+          sum += overlap
+          deepest = Math.max(deepest, overlap)
+          n.addScaledVector(rayOffset, overlap / d)
+          ra.addScaledVector(v.sub(A.pos), overlap)
         }
-        if (!best) continue
-        u.copy(n).multiplyScalar(best * strength * dt).addScaledVector(drag, dt * 2)
+        if (!sum) continue
+        n.divideScalar(sum)
+        ra.divideScalar(sum)
+        u.copy(n).multiplyScalar(deepest * strength * dt).addScaledVector(drag, dt * 2 * Math.min(1, deepest / 0.3))
         A.vel.add(u)
-        A.spin.addScaledVector(t.crossVectors(ra, u), 0.8 / INERTIA)
+        A.spin.addScaledVector(t.crossVectors(ra, u), 0.5 / INERTIA)
       }
     },
   }

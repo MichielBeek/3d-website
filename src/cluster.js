@@ -7,6 +7,7 @@ const MAX = 16
 const PULL = 5 // how strongly knots return to the middle
 const MOUSE_RADIUS = 0.5
 const MOUSE_PUSH = 160
+const GLIDE = 24 // how closely the picture follows the physics; lower is smoother
 const STEP = 1 / 90 // the physics runs in small, steady steps
 
 const random = (() => {
@@ -38,6 +39,10 @@ export function createCluster(geometry, environment, calm) {
     const r = Math.sqrt(1 - y * y)
     const a = i * 2.39996
     bodies.push({
+      drawPos: new THREE.Vector3(),
+      drawRot: new THREE.Quaternion(),
+      drawMid: new THREE.Vector3(),
+      midRot: new THREE.Quaternion(),
       pos: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r * 0.8).multiplyScalar(6.5),
       vel: new THREE.Vector3(),
       rot: new THREE.Quaternion().setFromEuler(new THREE.Euler(random() * 6, random() * 6, random() * 6)),
@@ -118,6 +123,9 @@ export function createCluster(geometry, environment, calm) {
       ray.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position).normalize()
       mouse.copy(camera.position).addScaledVector(ray, -camera.position.z / ray.z)
       if (pointer.fresh) lastMouse.copy(mouse)
+      // Mouse positions arrive in little jumps, so glide towards them
+      mouse.lerpVectors(lastMouse, mouse, 1 - Math.exp(-22 * dt))
+      ray.subVectors(mouse, camera.position).normalize()
       pointer.fresh = false
       mouseVel.subVectors(mouse, lastMouse).divideScalar(dt).clampLength(0, 30)
       lastMouse.copy(mouse)
@@ -126,7 +134,7 @@ export function createCluster(geometry, environment, calm) {
     for (let i = 0; i < count; i++) {
       const A = bodies[i]
       A.vel.multiplyScalar(Math.exp(-2.4 * dt)).clampLength(0, 6)
-      A.spin.multiplyScalar(Math.exp(-1.4 * dt)).clampLength(0, 4)
+      A.spin.multiplyScalar(Math.exp(-2.2 * dt)).clampLength(0, 4)
       A.pos.addScaledVector(A.vel, dt)
       const speed = A.spin.length()
       if (speed > 1e-4) A.rot.premultiply(q.setFromAxisAngle(a.copy(A.spin).divideScalar(speed), speed * dt)).normalize()
@@ -136,6 +144,13 @@ export function createCluster(geometry, environment, calm) {
 
   // Let the pile settle first when motion should stay low
   if (calm) for (let i = 0; i < 240; i++) step(1 / 60)
+
+  for (const b of bodies) {
+    b.drawPos.copy(b.pos)
+    b.drawRot.copy(b.rot)
+    b.drawMid.copy(b.pos)
+    b.midRot.copy(b.rot)
+  }
 
   let spare = 0
   return {
@@ -156,11 +171,17 @@ export function createCluster(geometry, environment, calm) {
     update(dt) {
       spare = Math.min(spare + dt, 0.05)
       for (; spare >= STEP; spare -= STEP) step(STEP)
+      // What you see glides after the physics, which hides its small steps and shocks
+      const glide = 1 - Math.exp(-GLIDE * dt)
       for (let i = 0; i < MAX; i++) {
         const A = bodies[i]
+        A.drawMid.lerp(A.pos, glide)
+        A.drawPos.lerp(A.drawMid, glide)
+        A.midRot.slerp(A.rot, glide)
+        A.drawRot.slerp(A.midRot, glide)
         if (i < count) {
-          centers[i].copy(A.pos)
-          m.compose(A.pos, A.rot, one)
+          centers[i].copy(A.drawPos)
+          m.compose(A.drawPos, A.drawRot, one)
         } else m.makeScale(0, 0, 0)
         A.mesh.setMatrixAt(A.slot, m)
       }
