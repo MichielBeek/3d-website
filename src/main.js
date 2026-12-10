@@ -19,6 +19,7 @@ const el = {
   ribbon: document.querySelector('#ribbon'),
   finale: document.querySelector('#finale'),
   pin: document.querySelector('#finale .pin'),
+  brush: document.querySelector('#ribbon .pin'),
   heroPin: document.querySelector('#hero .pin'),
   pile: document.querySelector('#pile'),
 }
@@ -71,7 +72,7 @@ async function start() {
     renderer.setSize(W, H, false)
     opening.resize(el.heroPin.clientWidth, el.heroPin.clientHeight)
     pile.resize(el.pile.clientWidth, el.pile.clientHeight)
-    ribbon.resize(el.ribbon.clientWidth, el.ribbon.clientHeight)
+    ribbon.resize(el.brush.clientWidth, el.brush.clientHeight)
     film.resize(el.pin.clientWidth, calm ? H : el.pin.clientHeight)
     dirty = true
   }
@@ -144,7 +145,7 @@ async function start() {
       draw(opening, el.heroPin.getBoundingClientRect(), hero)
     }
     if (seeRibbon) {
-      ribbon.update(rib.top, W, H)
+      ribbon.update(el.brush.getBoundingClientRect().top, W, H)
       draw(ribbon, { top: 0, height: H }, rib)
     }
     if (seeFinale) {
@@ -170,11 +171,11 @@ function setUpScroll(opening, ribbon, film) {
     return
   }
 
-  gsap.to(ribbon, {
-    progress: 1,
-    ease: 'none',
-    scrollTrigger: { trigger: el.ribbon, start: 'top 75%', end: 'bottom 75%', scrub: 0.5 },
-  })
+  // The brush: scrolling paints the characters. At the end they stay on screen for a moment.
+  gsap
+    .timeline({ scrollTrigger: { trigger: el.ribbon, start: 'top 45%', end: 'bottom bottom', scrub: 0.5 } })
+    .to(ribbon, { progress: 1, duration: 0.88, ease: 'none' })
+    .to({}, { duration: 0.12 })
 
   // The opening: scrolling flies the camera through the logo
   gsap

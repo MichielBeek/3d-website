@@ -52,16 +52,19 @@ h1, h2, .caption {
 .pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
 .pile p { max-width: 30ch; }
 
-#ribbon { background: var(--mint); overflow: clip; }
+#ribbon { height: 420vh; background: var(--mint); }
 #ribbon .content {
-  min-height: 230vh;
-  padding: 45vh var(--gutter) 50vh;
+  height: 100%;
+  padding: var(--gutter);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 0.6rem;
 }
+.kanji { position: absolute; opacity: 0; }
 h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
-#ribbon p { align-self: flex-end; max-width: 30ch; font-size: 1.15em; }
+#ribbon h2 { max-width: none; font-size: clamp(1.9rem, 4.4vw, 4.5rem); }
+#ribbon p { font-size: 1.15em; color: #a00000; }
 
 /* The glow stays still behind the 3D while these two sections scroll */
 #hero, #finale { background-attachment: fixed; }
@@ -165,8 +168,12 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
   .caption { max-width: 14ch; right: var(--gutter); left: var(--gutter); }
 }
 
+footer { position: relative; z-index: 1; padding: 1.25rem var(--gutter); background: var(--ink); font-size: 0.8rem; color: #8f8686; }
+footer a { color: inherit; }
+
 /* No 3D, or the visitor asked for less motion: show everything as a plain page */
-.still #ribbon .content { min-height: 120vh; padding-block: 25vh; }
+.still #ribbon { height: auto; }
+.no-webgl .kanji { position: static; opacity: 1; font-size: 30vmin; line-height: 1.2; }
 .still #finale { height: auto; }
 .still #hero { height: auto; }
 .still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 60vh var(--gutter) var(--gutter); display: grid; gap: 2rem; }
