@@ -31,21 +31,21 @@ export function glowTexture() {
 export function createFilm(gltf, environment, calm) {
   const scene = new THREE.Scene()
   scene.environment = environment
-  scene.environmentIntensity = 0.45
+  scene.environmentIntensity = 0.6
   scene.add(gltf.scene)
 
-  const key = new THREE.DirectionalLight('#ffffff', 2)
+  const key = new THREE.DirectionalLight('#ffffff', 2.3)
   key.position.set(-5, 7, 8)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 })
   key.shadow.normalBias = 0.03
   key.shadow.radius = 4
-  const rim = new THREE.DirectionalLight('#ff0000', 5)
+  const rim = new THREE.DirectionalLight('#ff0000', 2.4)
   rim.position.set(6, 3, -5)
-  const low = new THREE.DirectionalLight('#ff0000', 1)
+  const low = new THREE.DirectionalLight('#ff0000', 0.6)
   low.position.set(-4, -6, -1)
-  const torch = new THREE.PointLight('#ff0000', 10, 6) // travels along with the camera
+  const torch = new THREE.PointLight('#ff0000', 5, 6) // travels along with the camera
   scene.add(key, rim, low, torch)
 
   const spinners = []
@@ -55,7 +55,8 @@ export function createFilm(gltf, environment, calm) {
   gltf.scene.traverse((o) => {
     if (o.name.startsWith('Spin') && !o.parent.name.startsWith('Spin')) spinners.push(o)
     if (!o.isMesh) return
-    o.castShadow = o.receiveShadow = true
+    o.receiveShadow = true
+    o.castShadow = !o.material.name.startsWith('Decal')
     if (o.material.name === 'Glow') {
       glow = o.material
       o.castShadow = false

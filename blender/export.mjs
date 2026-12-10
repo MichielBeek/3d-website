@@ -1,4 +1,5 @@
 // "npm run models": turns models/film.blend into the files the website loads.
+// "npm run decals": cuts displays and logos out of the photos.
 // "npm run logo": builds the 3D logo from public/logo.svg.
 // "npm run machines": rebuilds film.blend from the .ifc files first (hand-made changes in it are lost).
 import { spawnSync } from 'node:child_process'
@@ -12,6 +13,7 @@ const blender = (script, file) => {
   const r = spawnSync(program, args, { stdio: 'inherit' })
   if (r.status) process.exit(r.status)
 }
+if (process.argv.includes('decals')) { blender('make_decals.py'); process.exit() }
 if (process.argv.includes('logo')) { blender('build_logo.py'); process.exit() }
 if (process.argv.includes('rebuild')) blender('build_machines.py')
 blender('export_machines.py', 'models/film.blend')

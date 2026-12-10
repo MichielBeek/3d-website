@@ -16,8 +16,8 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
   const random = dice(seed)
   const scene = new THREE.Scene()
   scene.environment = environment
-  scene.environmentIntensity = 0.45
-  const key = new THREE.DirectionalLight('#ffffff', 2)
+  scene.environmentIntensity = 0.6
+  const key = new THREE.DirectionalLight('#ffffff', 2.3)
   key.position.set(-4, 7, 7)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -25,7 +25,7 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
   key.shadow.normalBias = 0.03
   key.shadow.radius = 5
   // Red light from behind and below, which gives every edge a red glow
-  const rim = new THREE.DirectionalLight('#ff0000', 5)
+  const rim = new THREE.DirectionalLight('#ff0000', 2.4)
   rim.position.set(6, 1.5, -5)
   const low = new THREE.DirectionalLight('#ff0000', 0.8)
   low.position.set(-5, -6, 1)

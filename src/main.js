@@ -45,9 +45,10 @@ async function start() {
   const [models, movie, sign] = await Promise.all([load('machines'), load('film'), load('logo')])
   const kinds = prepareMachines(models)
   const studio = createStudio(renderer)
+  const daylight = createStudio(renderer, 0.3)
   const opening = createLogo(sign, studio, el.heroPin, calm)
-  const pile = createPile(kinds, studio, { calm, seed: 11 })
-  const film = createFilm(movie, studio, calm)
+  const pile = createPile(kinds, daylight, { calm, seed: 11 })
+  const film = createFilm(movie, daylight, calm)
   const hud = createHud(el.pin, film, calm)
   const ribbon = createRibbon()
 
