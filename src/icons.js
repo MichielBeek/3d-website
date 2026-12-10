@@ -30,21 +30,21 @@ const snap = (x) => { const t = clamp(x) - 1; return 1 + 2.2 * t ** 3 + 1.2 * t 
 export function createIcons(gltf, environment, calm) {
   const scene = new THREE.Scene()
   scene.environment = environment
-  scene.environmentIntensity = 0.75
+  scene.environmentIntensity = 0.6
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.03, 60)
 
-  const key = new THREE.DirectionalLight('#ffffff', 2.2)
+  const key = new THREE.DirectionalLight('#ffffff', 2.3)
   key.position.set(-4, 6, 8)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
-  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 24 })
+  Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 28 })
   key.shadow.normalBias = 0.02
   key.shadow.radius = 4
-  const rim = new THREE.DirectionalLight('#ff0000', 2.6)
+  const rim = new THREE.DirectionalLight('#ff0000', 3.2)
   rim.position.set(5, 3, -5)
-  const low = new THREE.DirectionalLight('#ff0000', 0.7)
+  const low = new THREE.DirectionalLight('#ff0000', 1.3)
   low.position.set(-3, -6, 1)
-  const torch = new THREE.PointLight('#ff2010', 0, 7) // travels along with the camera
+  const torch = new THREE.PointLight('#ff0000', 5, 7) // travels along with the camera
   scene.add(key, rim, low, torch)
 
   const texture = glowTexture()
@@ -61,6 +61,7 @@ export function createIcons(gltf, environment, calm) {
     scene.add(spot)
     let glow
     const parts = []
+    const shine = [] // a red glow around every part that gives light, like in the film
     model.traverse((o) => {
       if (!o.isMesh) return
       o.castShadow = o.receiveShadow = true
@@ -68,6 +69,9 @@ export function createIcons(gltf, environment, calm) {
         glow ??= o.material.clone()
         o.material = glow
         o.castShadow = false
+        o.geometry.computeBoundingSphere()
+        const { center, radius } = o.geometry.boundingSphere
+        if (radius < 0.5) shine.push([o, center, radius])
       }
       const n = parts.length
       parts.push({
@@ -79,12 +83,19 @@ export function createIcons(gltf, environment, calm) {
         phase: n * 2.4 + i,
       })
     })
-    return { spot, holder, halo, glow, parts, built: 0, amount: 0, pressed: 0, flash: 0, rest: icon === 'Headset' ? -0.4 : 0 }
+    const spots = shine.map(([o, center, radius]) => {
+      const s = new THREE.Sprite(halo.material.clone())
+      s.position.copy(center)
+      s.scale.setScalar(Math.max(0.5, radius * 3.4))
+      o.add(s)
+      return s
+    })
+    return { spot, holder, halo, glow, spots, parts, built: 0, amount: 0, pressed: 0, flash: 0, rest: icon === 'Headset' ? -0.4 : 0 }
   })
 
   // Red sparks, so the dark in between isn't empty
-  const dust = new Float32Array(160 * 3)
-  for (let i = 0; i < 160; i++) dust.set([(chance(i + 0.1) - 0.5) * 13, (chance(i + 0.2) - 0.5) * 11, (chance(i + 0.3) - 0.7) * 7], i * 3)
+  const dust = new Float32Array(320 * 3)
+  for (let i = 0; i < 320; i++) dust.set([(chance(i + 0.1) - 0.5) * 24, (chance(i + 0.2) - 0.5) * 11, (chance(i + 0.3) - 0.7) * 7], i * 3)
   const sparks = new THREE.Points(
     new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(dust, 3)),
     new THREE.PointsMaterial({ map: texture, size: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
@@ -96,6 +107,7 @@ export function createIcons(gltf, environment, calm) {
   const corner = new THREE.Vector3()
   let time = 0
   let column = false
+  let progress = calm ? 1 : 0
   let far = 10
   const tan = (degrees) => Math.tan((degrees * Math.PI) / 360)
 
@@ -122,6 +134,12 @@ export function createIcons(gltf, environment, calm) {
   const middle = cushion.geometry.boundingBox.getCenter(new THREE.Vector3())
   const thick = cushion.geometry.boundingBox.max.x - middle.x
   const there = new THREE.Vector3()
+  // The icons stand next to each other, or below each other on a narrow screen. When the camera
+  // has backed out they're small, so then they stand further apart.
+  const line = () => icons.forEach(({ spot }, i) => {
+    const apart = 1 + (column ? 0.25 : 0.5) * smooth((progress - OPEN) / (1 - OPEN))
+    spot.position.set(column ? 0 : (i - 1) * 2.95 * apart, column ? (1 - i) * 3.05 * apart + 0.2 : 0.25, 0)
+  })
   function fly(s) {
     put(camera.position, 1, s)
     put(aim, 2, s)
@@ -146,7 +164,6 @@ export function createIcons(gltf, environment, calm) {
     camera.updateMatrixWorld()
     torch.position.copy(camera.position)
     torch.position.z -= 0.8
-    torch.intensity = 5 * (1 - smooth((s - 0.5) / 0.4))
   }
 
   const project = (i, x, y, z, w, h) => {
@@ -157,7 +174,8 @@ export function createIcons(gltf, environment, calm) {
   return {
     scene,
     camera,
-    progress: calm ? 1 : 0, // 0: everything loose, 1: all three together
+    get progress() { return progress }, // 0: everything loose, 1: all three together
+    set progress(x) { progress = x },
     hover: -1,
     mouse: 0,
     get ready() {
@@ -187,15 +205,17 @@ export function createIcons(gltf, environment, calm) {
       // Next to each other, or below each other on a narrow screen
       camera.aspect = w / h
       column = camera.aspect < 0.8
-      icons.forEach(({ spot }, i) => spot.position.set(column ? 0 : (i - 1) * 2.95, column ? (1 - i) * 3.05 + 0.2 : 0.25, 0))
-      const wide = column ? 3.4 : 9.5
-      const high = column ? 9.4 : 4.6
+      line()
+      const wide = column ? 3.4 : 13
+      const high = column ? 13.4 : 9.2
       far = Math.max(wide / (2 * tan(FOV) * camera.aspect), high / (2 * tan(FOV)))
       fly(this.progress)
     },
     update(dt) {
       if (!calm) time += dt
       const ease = 1 - Math.exp(-9 * dt)
+      line()
+      sparks.position.set(Math.sin(time * 0.13) * 0.4, ((time * 0.06) % 1) - 0.5, 0)
       icons.forEach((icon, i) => {
         // All three at exactly the same time
         const t = clamp((this.progress - OPEN) / (CLOSED - OPEN))
@@ -235,8 +255,9 @@ export function createIcons(gltf, environment, calm) {
         )
         icon.holder.position.set(0, done * Math.sin(time * 1.3 + i * 1.3) * 0.04, a * 0.3)
         icon.holder.scale.setScalar(1 + a * 0.08 + icon.flash * 0.04)
-        icon.halo.material.opacity = 0.1 + 0.3 * done + icon.flash * 0.6 + a * 0.25
-        if (icon.glow) icon.glow.emissiveIntensity = 0.45 + 0.95 * done + Math.sin(time * 2.2 + i) * 0.4 * done + icon.flash * 5 + a * 1.2
+        for (const s of icon.spots) s.material.opacity = 0.7 + Math.sin(time * 2.2 + i) * 0.25
+        icon.halo.material.opacity = 0.25 + 0.45 * done + icon.flash * 0.6 + a * 0.25
+        if (icon.glow) icon.glow.emissiveIntensity = 0.6 + 1.2 * done + Math.sin(time * 2.2 + i) * 0.6 * done + icon.flash * 5 + a * 1.2
       })
       fly(this.progress)
     },

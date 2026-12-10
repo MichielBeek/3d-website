@@ -102,9 +102,9 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 .still #icons { display: block; background: #000; color: #fff; }
 /* With animation, the icons live on top of the film, in the same part of the page */
 #finale .pin .pin { position: absolute; inset: 0; height: auto; visibility: hidden; }
-#finale.second { background: #000; color: #fff; }
+#finale.second { color: #fff; }
 #finale.second .pin .pin { visibility: visible; }
-.name { position: absolute; top: 0; left: 0; font: 600 clamp(1.05rem, 2.3vw, 2.1rem) / 1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; pointer-events: none; }
+.name { position: absolute; top: 0; left: 0; font: 600 clamp(1rem, 1.5vw, 1.5rem) / 1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; pointer-events: none; }
 
 /* HUD over the machines */
 .hud { position: absolute; inset: 0; overflow: clip; }
