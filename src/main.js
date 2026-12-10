@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createRibbon } from './ribbon.js'
-import { BLACKOUT, createFilm, START } from './film.js'
+import { createFilm, SEAM, START } from './film.js'
 import { createIcons } from './icons.js'
 import { createHud } from './hud.js'
 import { prepareMachines } from './machines.js'
@@ -57,6 +57,7 @@ async function start() {
   const pile = createPile(kinds, daylight, { calm, seed: 11 })
   const film = createFilm(movie, daylight, calm)
   const hud = createHud(el.pin, film, PRODUCTS, calm)
+  if (!calm) el.pin.append(el.iconsPin) // the icons follow the film without a break
   const icons = createIcons(symbols, daylight, calm)
   const iconsHud = createHud(el.iconsPin, icons, ICONS, calm)
   const ribbon = createRibbon(calm)
@@ -139,7 +140,10 @@ async function start() {
     const seeFinale = visible(fin)
     const ico = el.icons.getBoundingClientRect()
     const seePile = visible(end)
-    const seeIcons = visible(ico)
+    // The film and the icons share one part of the page. Past the seam you see the icons.
+    const second = !calm && film.pose.frame >= SEAM - 0.01
+    const seeIcons = calm ? visible(ico) : seeFinale && second
+    el.finale.classList.toggle('second', second)
     const seeRibbon = visible(rib)
     const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress
     // Nothing changed? Then draw nothing, which saves battery
@@ -160,10 +164,12 @@ async function start() {
       draw(ribbon, el.brush.getBoundingClientRect(), rib)
     }
     if (seeFinale) {
-      film.update(dt)
       hud.update(el.pin.clientWidth, el.pin.clientHeight)
-      const pin = el.pin.getBoundingClientRect()
-      draw(film, calm ? { top: pin.top, height: H } : pin, fin)
+      if (!second) {
+        film.update(dt)
+        const pin = el.pin.getBoundingClientRect()
+        draw(film, calm ? { top: pin.top, height: H } : pin, fin)
+      }
     }
     if (seeIcons) {
       icons.update(dt)
@@ -175,7 +181,7 @@ async function start() {
         name.style.translate = `calc(${p.x}px - 50%) ${p.y}px`
         name.style.opacity = Math.max(0, icons.built(i) * 5 - 4)
       })
-      draw(icons, el.iconsPin.getBoundingClientRect(), ico)
+      draw(icons, el.iconsPin.getBoundingClientRect(), calm ? ico : fin)
     }
     if (seePile) {
       pile.update(dt)
@@ -240,27 +246,25 @@ function setUpScroll(opening, ribbon, film, icons) {
 
   // The film: scrolling moves the playhead back and forth.
   // The numbers are frames, the same ones as in Blender's timeline. At the start the film pauses
-  // for a while, so you can point at the machines. At the end the screen goes black.
+  // for a while, so you can point at the machines. At the seam a panel fills the screen and the light
+  // goes out for a moment. When it's back, you're looking at a part of the headset.
   const PAUSE = 45
-  const STOP = BLACKOUT + PAUSE
+  const CUT = SEAM + PAUSE
   const show = { opacity: 1, duration: 12, ease: 'power1.inOut' }
   const hide = { opacity: 0, duration: 12, ease: 'power1.inOut' }
   gsap
     .timeline({ scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } })
     .to(pose, { frame: START, duration: START, ease: 'none' }, 0)
-    .to(pose, { frame: BLACKOUT, duration: BLACKOUT - START, ease: 'none' }, START + PAUSE)
+    .to(pose, { frame: SEAM, duration: SEAM - START, ease: 'none' }, START + PAUSE)
     .to('.caption', show, 30)
     .to('.caption', hide, START + PAUSE + 8)
     .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, 50 + PAUSE)
-    .to('#finale .blackout', { opacity: 1, duration: 6, ease: 'none' }, STOP - 6)
-    .to({}, { duration: 8 })
-
-  // The icons: the camera flies through the loose parts, backs out while everything comes together, and then they wait for the mouse
-  gsap
-    .timeline({ scrollTrigger: { trigger: el.icons, start: 'top 20%', end: 'bottom bottom', scrub: 0.5 } })
-    .fromTo('#icons .blackout', { opacity: 1 }, { opacity: 0, duration: 0.07, ease: 'none' }, 0)
-    .to(icons, { progress: 1, duration: 0.82, ease: 'none' }, 0.02)
-    .to({}, { duration: 0.16 })
+    .to('#finale .blackout', { opacity: 1, duration: 1, ease: 'power1.in' }, CUT - 1)
+    .to('#finale .blackout', { opacity: 0, duration: 2.5, ease: 'power1.out' }, CUT)
+    // The camera flies through the loose parts of the icons, backs out while everything comes
+    // together, and then they wait for the mouse
+    .to(icons, { progress: 1, duration: 186, ease: 'none' }, CUT)
+    .to({}, { duration: 36 })
 }
 
 function setUpPointer(pile, opening, film, ribbon, icons) {

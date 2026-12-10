@@ -1,11 +1,11 @@
-// The film: five machines come apart and the camera flies through them, until the blackout.
+// The film: five machines come apart and the camera flies through them, until a panel fills the screen.
 // All movement comes from models/film.blend. "pose" is moved by scrolling, see main.js.
 import * as THREE from 'three'
 import { PRODUCTS } from './products.js'
 
 const FPS = 30
 export const START = 47 // at this frame all machines stand still, closed
-export const BLACKOUT = 204 // at this frame a white panel fills the screen: here the film ends
+export const SEAM = 202.2 // at this frame a white panel fills the screen: here the film ends and the icons take over
 
 const smooth = (x, a, b) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -123,7 +123,8 @@ export function createFilm(gltf, environment, calm) {
     const f = pose.frame
     const row = calm ? 0 : 1 - smooth(f, START + 3, 95)
     camera.aspect = W / H
-    const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect)
+    const closer = 1 - (camera.aspect < 0.8 ? 0.7 : 0.45) * smooth(f, SEAM - 3, SEAM) // so the panel really fills the screen
+    const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect) * closer
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
     camera.updateProjectionMatrix()
   }

@@ -8,14 +8,16 @@ import { ICONS } from './products.js'
 const FOV = 28
 const SPREAD = 1.6 // how far the parts lie apart at the start
 // Where the camera flies: [progress, its place, what it looks at]. A place is [along the row, across it,
-// towards you]; -1 is the first icon, 1 the last. It starts inside the headset and ends in front of everything.
+// towards you]; -1 is the first icon, 1 the last. Before this it starts right against a cushion of the
+// headset, which then fills the screen, and it ends in front of everything.
 const FLIGHT = [
-  [0, [1.5, 0.55, 1.1], [0.75, 0, -0.5]],
-  [0.2, [0.85, -0.1, 1.75], [0.1, 0.1, -0.4]],
+  [0, [1.3, 0.9, 1.5], [0.8, 0, -0.3]],
+  [0.22, [0.85, 0.2, 1.9], [0.1, 0.1, -0.4]],
   [0.42, [0, 0.25, 1.9], [-0.75, 0, -0.4]],
   [0.58, [-0.65, 0.4, 3.6], [-0.4, 0.1, -0.1]],
   [1, [0, 0, null], [0, 0, 0]], // null: just far enough to see all three
 ]
+const CUSHION = 'Headset_07' // the part that fills the screen at the start
 const OPEN = 0.5 // from here on the parts come together
 const CLOSED = 0.97
 const WIDE = 44 // the lens inside the parts
@@ -29,7 +31,7 @@ export function createIcons(gltf, environment, calm) {
   const scene = new THREE.Scene()
   scene.environment = environment
   scene.environmentIntensity = 0.75
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60)
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.03, 60)
 
   const key = new THREE.DirectionalLight('#ffffff', 2.2)
   key.position.set(-4, 6, 8)
@@ -115,9 +117,24 @@ export function createIcons(gltf, environment, calm) {
     const [along, across, depth] = [0, 1, 2].map((k) => spline((f) => f[n][k] ?? far, s))
     return column ? target.set(across, 0.2 - along * 3.05, depth) : target.set(along * 2.95, across, depth)
   }
+  const cushion = scene.getObjectByName(CUSHION)
+  cushion.geometry.computeBoundingBox()
+  const middle = cushion.geometry.boundingBox.getCenter(new THREE.Vector3())
+  const thick = cushion.geometry.boundingBox.max.x - middle.x
+  const there = new THREE.Vector3()
   function fly(s) {
     put(camera.position, 1, s)
     put(aim, 2, s)
+    // At first straight back from the cushion, and from there into the flight
+    const away = smooth((s - 0.06) / 0.18)
+    if (away < 1) {
+      cushion.updateWorldMatrix(true, false)
+      there.copy(middle)
+      there.x += thick + 0.16 + 1.2 * (1 - (1 - clamp(s / 0.12)) ** 2)
+      cushion.localToWorld(there)
+      camera.position.lerp(there, 1 - away)
+      aim.lerp(cushion.localToWorld(there.copy(middle)), 1 - away)
+    }
     if (column) { // the whole column stands a little above the middle
       const end = smooth((s - 0.6) / 0.4)
       camera.position.y -= 0.2 * end
@@ -179,7 +196,6 @@ export function createIcons(gltf, environment, calm) {
     update(dt) {
       if (!calm) time += dt
       const ease = 1 - Math.exp(-9 * dt)
-      fly(this.progress)
       icons.forEach((icon, i) => {
         // All three at exactly the same time
         const t = clamp((this.progress - OPEN) / (CLOSED - OPEN))
@@ -222,6 +238,7 @@ export function createIcons(gltf, environment, calm) {
         icon.halo.material.opacity = 0.1 + 0.3 * done + icon.flash * 0.6 + a * 0.25
         if (icon.glow) icon.glow.emissiveIntensity = 0.45 + 0.95 * done + Math.sin(time * 2.2 + i) * 0.4 * done + icon.flash * 5 + a * 1.2
       })
+      fly(this.progress)
     },
   }
 }

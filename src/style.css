@@ -77,7 +77,7 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 .marks g path { stroke-width: 1.5; }
 .marks text { font: 600 13px 'Instrument Sans Variable', sans-serif; fill: #fff; stroke: none; font-variant-numeric: tabular-nums; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#finale { --glow: 0.3; height: 673vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
+#finale { --glow: 0.3; height: 1195vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
@@ -96,9 +96,14 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 }
 .caption { pointer-events: none; }
 
-/* The icons after the blackout */
+/* The icons after the film */
 .blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
-#icons { height: 640vh; background: #000; color: #fff; }
+#icons { display: none; }
+.still #icons { display: block; background: #000; color: #fff; }
+/* With animation, the icons live on top of the film, in the same part of the page */
+#finale .pin .pin { position: absolute; inset: 0; height: auto; visibility: hidden; }
+#finale.second { background: #000; color: #fff; }
+#finale.second .pin .pin { visibility: visible; }
 .name { position: absolute; top: 0; left: 0; font: 600 clamp(1.05rem, 2.3vw, 2.1rem) / 1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; pointer-events: none; }
 
 /* HUD over the machines */
