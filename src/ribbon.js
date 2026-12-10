@@ -52,8 +52,9 @@ const SLOPE = /* glsl */ `
     float h = -0.25 * p.x - 0.22 * p.y;
     h -= 0.11 * sin(2.5 * s + 0.35 * sin(p.y * 1.3) + 0.35 * sin(uTime * 0.5));
     h += 0.022 * sin(p.x * 3.1 - p.y * 2.3 - uTime * 0.9);
-    float d = length(p - uMouse.xy);
-    h += 0.028 * uMouse.z * sin(d * 15.0 - uTime * 6.0) * exp(-d * d * 4.0);
+    vec2 m = p - uMouse.xy;
+    float d = sqrt(dot(m, m) + 0.04); // never quite 0, so there is no sharp point under the mouse
+    h += 0.084 * uMouse.z * sin(d * 15.0 - uTime * 2.0) * exp(-dot(m, m) * 4.0);
     return h + ring(p) * 0.15;
   }
   vec3 slopeNormal(vec2 p) {
@@ -293,8 +294,8 @@ export function createRibbon(calm) {
           for (let n = 0; n < count; n++) {
             const side = random() < 0.5 ? -1 : 1
             const from = side * r * random() * 0.9
-            const out = side * (r + 0.006 + random() ** 2 * 0.06) * (last ? random() : 1)
-            const ahead = 0.01 + random() * (last ? 0.1 : 0.04)
+            const out = side * (r + 0.004 + random() ** 2 * 0.03) * (last ? random() : 1)
+            const ahead = 0.01 + random() * (last ? 0.05 : 0.02)
             splash.position.push(p.x + sx * from, 0, (p.y + sy * from) * STRETCH)
             splash.land.push(p.x + sx * out + dirs[i].x * ahead, (p.y + sy * out + dirs[i].y * ahead) * STRETCH)
             // The paint shows up a little after the tip passes, see "end" in the shader
@@ -387,8 +388,11 @@ export function createRibbon(calm) {
       // The paper ripples under the mouse
       const m = uniforms.uMouse.value
       const on = p.active && !calm && onPaper(p.x, p.y)
-      if (on) m.set(spot.x, spot.z, m.z)
-      m.z += ((on ? 1 : 0) - m.z) * ease
+      // It trails slowly behind the mouse
+      const slow = 1 - Math.exp(-dt * 1.5)
+      if (on && m.z < 0.02) m.set(spot.x, spot.z, m.z)
+      else if (on) m.set(mix(m.x, spot.x, slow), mix(m.y, spot.z, slow), m.z)
+      m.z += ((on ? 1 : 0) - m.z) * slow
     },
   }
 }

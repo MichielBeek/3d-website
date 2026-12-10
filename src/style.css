@@ -168,6 +168,38 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
   .caption { max-width: 14ch; right: var(--gutter); left: var(--gutter); }
 }
 
+/* The arrows that say: there is more below */
+#scroll-cue {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: 1.1rem;
+  width: 3rem;
+  height: 3rem;
+  margin-left: -1.5rem;
+  padding: 0.35rem;
+  border: 0;
+  background: none;
+  color: #f00;
+  cursor: pointer;
+  transition: opacity 0.5s, visibility 0.5s;
+}
+#scroll-cue.away { opacity: 0; visibility: hidden; }
+#scroll-cue svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 5; stroke-linejoin: miter; filter: drop-shadow(0 0 6px rgb(255 0 0 / 0.55)); }
+#scroll-cue path { animation: flow 1.8s ease-in-out infinite; }
+#scroll-cue path:nth-child(2) { animation-delay: 0.2s; }
+#scroll-cue path:nth-child(3) { animation-delay: 0.4s; }
+#scroll-cue:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@keyframes flow {
+  0%, 100% { opacity: 0.25; transform: translateY(-2px); }
+  40% { opacity: 1; transform: translateY(3px); }
+}
+.still #scroll-cue path { animation: none; }
+/* On a phone the titles fill the width, so the arrows move to the corner */
+@media (max-width: 700px) {
+  #scroll-cue { left: auto; right: 0.75rem; bottom: 0.9rem; }
+}
+
 footer { position: relative; z-index: 1; padding: 1.25rem var(--gutter); background: var(--ink); font-size: 0.8rem; color: #8f8686; }
 footer a { color: inherit; }
 

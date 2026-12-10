@@ -26,6 +26,7 @@ const el = {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 if (calm) root.classList.add('still')
 
+setUpScrollCue()
 start().catch((error) => {
   console.warn('Showing the page without 3D:', error)
   root.classList.add('still', 'no-webgl')
@@ -161,6 +162,23 @@ async function start() {
   }
   requestAnimationFrame(frame)
   if (import.meta.env.DEV) window.__site = { renderer, opening, pile, ribbon, film, get level() { return level } }
+}
+
+// The arrows at the bottom: gone while you scroll, back when you stop, and gone for good at the end of the page
+function setUpScrollCue() {
+  const cue = document.querySelector('#scroll-cue')
+  let timer
+  const check = () => {
+    const left = root.scrollHeight - innerHeight - scrollY
+    cue.classList.toggle('away', left < innerHeight * 0.6)
+  }
+  addEventListener('scroll', () => {
+    cue.classList.add('away')
+    clearTimeout(timer)
+    timer = setTimeout(check, 1200)
+  }, { passive: true })
+  addEventListener('resize', check)
+  cue.addEventListener('click', () => scrollBy({ top: innerHeight, behavior: calm ? 'auto' : 'smooth' }))
 }
 
 function setUpScroll(opening, ribbon, film) {
