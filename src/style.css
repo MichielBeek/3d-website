@@ -144,14 +144,31 @@ html:not(.still) .name { display: none; }
   background: repeating-linear-gradient(rgb(255 0 0 / 0.07) 0 1px, transparent 1px 4px), linear-gradient(100deg, #2a0000, #080000 60%);
 }
 .tip { isolation: isolate; }
-/* The names: light red at rest, white inside the box */
+/* The names: glowing, see-through letters at rest, solid white inside the box */
 .tip strong, .label {
   font: 600 var(--label) / 1.15 var(--display);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
 .tip strong { display: block; width: max-content; margin: 0 auto 0.6rem; }
-.label { position: absolute; top: 0; left: 0; color: #ff8080; cursor: pointer; touch-action: manipulation; animation: appear 0.4s ease both; text-shadow: 0 0 8px #000; }
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  /* See-through letters with a red glow. Now and then a light runs through them, letter by letter.
+     (Gradient letters looked alike, but made scrolling stall the first time they appeared.) */
+  color: rgb(255 214 210 / 0.7);
+  text-shadow: 0 0 6px rgb(255 45 30 / 0.95), 0 0 18px rgb(255 0 0 / 0.75), 0 0 2px #000;
+  animation: appear 0.4s ease both;
+}
+.label span { animation: glint 5s ease-in-out calc(var(--i) * 70ms) infinite; }
+.still .label, .still .label span { animation: none; }
+@keyframes glint {
+  0%, 12%, 100% { color: inherit; text-shadow: inherit; }
+  6% { color: #fff; text-shadow: 0 0 7px #fff, 0 0 16px #ff3a28, 0 0 30px #f00; }
+}
 .hud.products { --label: clamp(0.85rem, min(1.25vw, 2.4vh), 1.4rem); }
 .hud.symbols { --label: clamp(1.15rem, 1.9vw, 1.8rem); }
 @keyframes appear { from { opacity: 0; } }
@@ -170,6 +187,13 @@ html:not(.still) .name { display: none; }
 .plug:focus-visible { outline: 2px solid #fff; }
 @keyframes beckon { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .caption.right { right: var(--gutter); }
+
+/* On a computer the big titles are half as big as they could be; phones keep the large ones */
+@media (min-width: 701px) {
+  :root { --head: clamp(1.35rem, min(6vw, 10.5vh), 6.5rem); }
+  .heading { font-size: min(4.25vw, 8.25vh); }
+  #pile h2 { max-width: 8.3em; } /* two lines, which leaves the right side to the red line */
+}
 
 @media (max-width: 700px) {
   .caption { right: var(--gutter); left: var(--gutter); }

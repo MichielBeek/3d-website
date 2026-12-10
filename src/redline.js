@@ -80,10 +80,10 @@ const LINE = {
       float core = uCore * (0.35 + 0.65 * taper) * (1.0 + big) * (1.0 + head * 0.7 / (1.0 + big) + pulse * 0.25);
       float line = 1.0 - smoothstep(core - 0.8, core + 0.8, far);
       float room = uReach * (1.0 + big * 0.5);
-      float glow = exp(-max(far - core * min(big, 1.0), 0.0) / (uGlow * (1.0 + big * 0.35) * (1.0 + head * 0.8 + pulse * 0.5))) * (1.0 - smoothstep(room * 0.55, room, far));
+      float glow = exp(-max(far - core * min(big, 1.0), 0.0) / (uGlow * (1.0 + big * 0.35) * (1.0 + head * 0.8 / (1.0 + big) + pulse * 0.5))) * (1.0 - smoothstep(room * 0.55, room, far));
       vec3 color = mix(vec3(1.0, 0.0, 0.0), vec3(1.0, 0.62, 0.55), line * clamp(1.0 - far / max(core, 0.1), 0.0, 1.0) * (0.65 + head) / (1.0 + big * 0.3));
       float alpha = clamp(line + glow * (0.5 + head * 0.35 + pulse * 0.3), 0.0, 1.0) * uStrength * (0.4 + 0.6 * taper);
-      // Through the middle of the page it's only a faint trace, to leave the screen calm
+      // Through the middle of the page it's a little softer, to leave the screen calm
       alpha *= 1.0 - uDim * (smoothstep(uFade.x, uFade.y, s) - smoothstep(uFade.z, uFade.w, s));
       gl_FragColor = vec4(color * alpha, alpha);
     }`,
@@ -250,9 +250,9 @@ export function createRedLine(calm) {
 
   // The thick line and two thin strands
   const strands = [
-    { core: 3.4, glow: 11, reach: 46, strength: 1, offset: 0, speed: 0, dim: 0.8, wide: 3 },
-    { core: 0.9, glow: 3, reach: 12, strength: 0.75, offset: 1, speed: -1.7, dim: 0.92, wide: 0.5 },
-    { core: 0.7, glow: 2.5, reach: 10, strength: 0.55, offset: 3.6, speed: 1.3, dim: 0.92, wide: 0.5 },
+    { core: 3.4, glow: 11, reach: 46, strength: 1, offset: 0, speed: 0, dim: 0.25, wide: 3 },
+    { core: 0.9, glow: 3, reach: 12, strength: 0.75, offset: 1, speed: -1.7, dim: 0.3, wide: 0.5 },
+    { core: 0.7, glow: 2.5, reach: 10, strength: 0.55, offset: 3.6, speed: 1.3, dim: 0.3, wide: 0.5 },
   ].map((s) => material(s, { uTip: tip_, uLength: length_, uTaper: { value: 1 } }))
   const meshes = strands.map((s) => add(new THREE.Mesh(new THREE.BufferGeometry(), s.material)))
 
@@ -375,7 +375,7 @@ export function createRedLine(calm) {
       const first = Math.max(start + h * 0.015, h * 0.2)
       const down = (f) => first + (h - first) * f
       const high = bottom - top // of the sentence
-      const from = [w * 0.9, h + top + high * 0.8, 0, high * 0.42]
+      const from = [w * 0.9, h + top + high * 0.8, 0, Math.max(high * 0.42, h * 0.14)]
       const middle = (h + bottom + h + logo.y) / 2 + high * 0.04
       const places = [
         [w * 0.28, first, w * 0.34, 0],

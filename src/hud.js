@@ -50,7 +50,13 @@ export function createHud(pin, view, items, kind) {
   const labels = items.map(({ name }, i) => {
     const label = document.createElement('span')
     label.className = 'label'
-    label.textContent = name
+    // Letter by letter, for the light that runs through it
+    label.append(...[...name].map((letter, n) => {
+      const span = document.createElement('span')
+      span.textContent = letter
+      span.style.setProperty('--i', n)
+      return span
+    }))
     label.ariaHidden = 'true'
     label.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') over = i })
     label.addEventListener('pointerleave', () => { if (over === i) over = -1 })
