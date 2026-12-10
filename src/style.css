@@ -52,7 +52,7 @@ h1, h2, .caption {
 .pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
 .pile p { max-width: 30ch; }
 
-#ribbon { height: 420vh; background: var(--mint); }
+#ribbon { height: 270vh; background: var(--mint); }
 #ribbon .content {
   height: 100%;
   padding: var(--gutter);
@@ -61,10 +61,12 @@ h1, h2, .caption {
   justify-content: flex-end;
   gap: 0.6rem;
 }
-.kanji { position: absolute; opacity: 0; }
 h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 #ribbon h2 { max-width: none; font-size: clamp(1.9rem, 4.4vw, 4.5rem); }
-#ribbon p { font-size: 1.15em; color: #a00000; }
+#ribbon .kanji { font: 600 clamp(2.6rem, 5vw, 5rem) / 1.1 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Yu Gothic', serif; letter-spacing: 0.08em; color: #d00000; }
+/* The title comes a moment after the brush has started, the two characters when it finishes */
+#ribbon h2, #ribbon .kanji { opacity: 0; transition: opacity 0.9s ease; }
+#ribbon .shown, .still #ribbon h2, .still #ribbon .kanji { opacity: 1; }
 
 /* The glow stays still behind the 3D while these two sections scroll */
 #hero, #finale { background-attachment: fixed; }
@@ -96,7 +98,7 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 
 /* The icons after the blackout */
 .blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
-#icons { height: 560vh; background: #000; color: #fff; }
+#icons { height: 640vh; background: #000; color: #fff; }
 .name { position: absolute; top: 0; left: 0; font: 600 clamp(1.05rem, 2.3vw, 2.1rem) / 1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; pointer-events: none; }
 
 /* HUD over the machines */
@@ -178,11 +180,12 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
   position: fixed;
   z-index: 5;
   left: 50%;
-  bottom: 1.1rem;
-  width: 3rem;
-  height: 3rem;
-  margin-left: -1.5rem;
+  bottom: 0.7rem;
+  width: 7rem;
+  margin-left: -3.5rem;
   padding: 0.35rem;
+  font: 700 1.05rem / 1 var(--display);
+  letter-spacing: -0.02em;
   border: 0;
   background: none;
   color: #f00;
@@ -190,19 +193,23 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
   transition: opacity 0.5s, visibility 0.5s;
 }
 #scroll-cue.away { opacity: 0; visibility: hidden; }
-#scroll-cue svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 5; stroke-linejoin: miter; filter: drop-shadow(0 0 6px rgb(255 0 0 / 0.55)); }
+#scroll-cue span { display: block; margin-bottom: 0.5rem; }
+#scroll-cue svg { display: block; width: 3.1rem; height: 2.9rem; margin: 0 auto; overflow: visible; fill: none; stroke: currentColor; stroke-width: 6.5; stroke-linejoin: miter; filter: drop-shadow(0 0 6px rgb(255 0 0 / 0.55)); }
+#scroll-cue { animation: nudge 1.8s ease-in-out infinite; }
 #scroll-cue path { animation: flow 1.8s ease-in-out infinite; }
 #scroll-cue path:nth-child(2) { animation-delay: 0.2s; }
 #scroll-cue path:nth-child(3) { animation-delay: 0.4s; }
 #scroll-cue:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @keyframes flow {
-  0%, 100% { opacity: 0.25; transform: translateY(-2px); }
+  0%, 100% { opacity: 0.35; transform: translateY(-2px); }
   40% { opacity: 1; transform: translateY(3px); }
 }
-.still #scroll-cue path { animation: none; }
+@keyframes nudge { 50% { translate: 0 6px; } }
+.still #scroll-cue, .still #scroll-cue path { animation: none; }
 /* On a phone the titles fill the width, so the arrows move to the corner */
 @media (max-width: 700px) {
-  #scroll-cue { left: auto; right: 0.75rem; bottom: 0.9rem; }
+  #scroll-cue { left: auto; right: 0; bottom: 0.6rem; width: 6rem; font-size: 0.95rem; }
+  #ribbon .content { padding-bottom: 2.6rem; }
 }
 
 footer { position: relative; z-index: 1; padding: 1.25rem var(--gutter); background: var(--ink); font-size: 0.8rem; color: #8f8686; }
@@ -210,7 +217,7 @@ footer a { color: inherit; }
 
 /* No 3D, or the visitor asked for less motion: show everything as a plain page */
 .still #ribbon { height: auto; }
-.no-webgl .kanji { position: static; opacity: 1; font-size: 30vmin; line-height: 1.2; }
+.no-webgl #ribbon .kanji { font-size: 30vmin; line-height: 1.2; }
 .still #finale, .still #icons { height: auto; }
 .no-webgl #icons .pin { position: relative; height: auto; padding: var(--gutter); display: grid; gap: 1rem; }
 .no-webgl .name { position: static; }

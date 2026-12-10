@@ -172,54 +172,121 @@ def box(x0, x1, y0, y1, z0, z1):
     return prism([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], y0, y1)
 
 
-# ---------- 1. The book: open, its pages towards you ----------
+# ---------- 1. The book: a thick hardcover, open, with one page turning ----------
 # Built lying flat (x right, y up the page, z towards the reader) and then tilted.
 start("Book")
-TILT = Matrix.Translation((0, 0, -0.12)) @ Matrix.Rotation(radians(62), 4, "X")
-HALF, TALL = 1.02, 0.7
-N = 18
-page = lambda u, lift: 0.06 + lift * (u ** 0.35) * (1 - 0.55 * u) * 1.15           # the bulge of an open page
-for s, way in ((-1, "left"), (1, "right")):
-    # Cover
-    part(box(*sorted((s * 0.07, s * (HALF + 0.09))), -TALL - 0.08, TALL + 0.08, -0.04, 0.02), RED, (s * 0.5, 0, -0.75), (0.2, s * 0.5, 0), 0.0, TILT, 0.02)
-    # Four blocks of pages
-    for layer in range(4):
-        z0, z1 = 0.055 * layer, 0.055 * (layer + 1) - 0.007
-        edge = HALF - 0.018 * layer
-        top = [(s * (0.02 + (edge - 0.02) * k / N), 0.02 + page(k / N, 0.12) * (z1 / 0.22) * 1.1) for k in range(N + 1)]
-        low = [(s * (0.02 + (edge - 0.02) * k / N), 0.02 + page(k / N, 0.12) * (z0 / 0.22) * 1.1) for k in range(N + 1)]
-        part(prism(top + low[::-1], -TALL, TALL), WHITE if layer % 2 else GRAY if layer == 0 else WHITE,
-             (s * (0.3 + 0.16 * layer), 0.1 * layer, 0.1 + 0.36 * layer), (0.15 * layer, s * -0.25 * (layer + 1), 0.1 * s), 0.15 + 0.12 * layer, TILT, 0.004)
-    # Lines of text
-    surface = lambda x: 0.02 + page(x / HALF, 0.12) * 1.1
-    for row in range(5):
-        y = 0.44 - row * 0.21
-        x0, x1 = 0.2, (0.88 if row % 3 != 2 else 0.62)
-        if way == "right" and row < 2:
-            x0 = 0.56
-        pts = [(s * (x0 + (x1 - x0) * k / 10), surface(x0 + (x1 - x0) * k / 10) + 0.0) for k in range(11)]
-        if s < 0:
-            pts = pts[::-1]
-        bm = prism([(x, z + 0.012) for x, z in pts] + [(x, z - 0.01) for x, z in pts[::-1]], y - 0.032, y + 0.032)
-        part(bm, RED if row == 0 and way == "left" else BLACK, (s * 0.5, 0.1 * (2 - row), 1.5 + 0.12 * row), (0.3 * (row - 2), 0.4 * s, 0.5 * (row - 2)), 0.62 + 0.05 * row, TILT, 0.003)
-# The diamond of the logo, as the picture on the right page
-d = 0.15
+TILT = Matrix.Translation((0, 0, -0.16)) @ Matrix.Rotation(radians(60), 4, "X")
+HALF, TALL, THICK, LAYERS = 1.0, 0.72, 0.2, 7
+N = 28
+
+
+def slab(outline, z0, z1):
+    """A flat outline (x, y), as thick as z0..z1."""
+    bm = bmesh.new()
+    low, high = [[bm.verts.new((x, y, z)) for x, y in outline] for z in (z0, z1)]
+    bm.faces.new(low)
+    bm.faces.new(high[::-1])
+    for i in range(len(outline)):
+        k = (i + 1) % len(outline)
+        bm.faces.new((low[i], low[k], high[k], high[i]))
+    return bm
+
+
+def top_of(u, f=1.0):
+    """How high the pages lie at u (0: the fold, 1: the edge); f: 0 is the bottom page, 1 the top one."""
+    u = max(0.0, min(1.0, u))
+    body = THICK * (0.3 + 0.7 * min(1, u / 0.16) ** 0.6)
+    bulge = 0.15 * sin(pi * u ** 0.62) * (1 - 0.35 * u)
+    return 0.02 + f * (body + bulge)
+
+
+def sheet(s, u0, u1, y0, y1, up=0.0, thin=0.012):
+    """A strip that lies on the top page."""
+    us = [u0 + (u1 - u0) * k / 14 for k in range(15)]
+    pts = [(s * u * HALF, top_of(u) + up + thin) for u in us] + [(s * u * HALF, top_of(u) - 0.006) for u in us[::-1]]
+    return prism(pts if s > 0 else pts[::-1], y0, y1)
+
+
+for s in (-1, 1):
+    # The cover, with round corners
+    x0, x1, y1, r = 0.11, HALF + 0.08, TALL + 0.08, 0.09
+    outline = [(s * x0, -y1), (s * (x1 - r), -y1)] + [(s * (x1 - r + r * sin(a)), -y1 + r - r * cos(a)) for a in (pi / 8, pi / 4, pi * 3 / 8)] + [(s * x1, -y1 + r)]
+    outline += [(s * x1, y1 - r)] + [(s * (x1 - r + r * cos(a)), y1 - r + r * sin(a)) for a in (pi / 8, pi / 4, pi * 3 / 8)] + [(s * (x1 - r), y1), (s * x0, y1)]
+    part(slab(outline if s > 0 else outline[::-1], -0.05, 0.015), RED, (s * 0.55, 0, -0.8), (0.2, s * 0.5, 0), 0.0, TILT, 0.016)
+    # Steel corners on the cover
+    for t in (-1, 1):
+        c = 0.2
+        tri = [(s * (x1 + 0.012), t * (y1 + 0.012)), (s * (x1 + 0.012 - c), t * (y1 + 0.012)), (s * (x1 + 0.012), t * (y1 + 0.012 - c))]
+        tri = [(s * (x1 + 0.012), t * (y1 - 0.05)), (s * (x1 - 0.05), t * (y1 + 0.012)), tri[1], tri[2]]
+        part(slab(tri if s * t < 0 else tri[::-1], -0.062, 0.027), STEEL, (s * 0.85, t * 0.6, -0.35), (1.2 * t, 0.6 * s, 0.8), 0.25, TILT, 0.006)
+    # The pages: blocks that lie on top of each other, the lower ones a bit wider
+    for layer in range(LAYERS):
+        f0, f1 = layer / LAYERS, (layer + 1) / LAYERS - 0.022
+        edge = HALF - 0.004 * layer
+        us = [0.012 + (1 - 0.012) * k / N for k in range(N + 1)]
+        pts = [(s * u * edge, top_of(u, f1)) for u in us] + [(s * u * edge, top_of(u, f0)) for u in us[::-1]]
+        part(prism(pts if s > 0 else pts[::-1], -TALL, TALL), WHITE, (s * (0.25 + 0.1 * layer), 0.06 * layer, -0.1 + 0.26 * layer),
+             (0.08 * layer, s * -0.16 * (layer + 1), 0.06 * s * layer), 0.1 + 0.07 * layer, TILT, 0.003)
+
+# What is printed on the left page: a big heading, a picture and two columns of fine lines
+part(sheet(-1, 0.2, 0.62, 0.47, 0.545), RED, (-0.7, 0.5, 1.5), (0.4, -0.5, 0.6), 0.6, TILT, 0.004)
+part(sheet(-1, 0.68, 0.88, 0.47, 0.545), BLACK, (-1.0, 0.5, 1.2), (0.6, -0.8, -0.6), 0.6, TILT, 0.004)
+for col, (u0, u1) in enumerate(((0.2, 0.5), (0.58, 0.88))):
+    for row in range(6):
+        y = 0.3 - row * 0.085
+        short = 0.12 if row in (2, 5) else 0
+        part(sheet(-1, u0 + (short if col == 0 else 0), u1 - (0 if col == 0 else 0), y - 0.013, y + 0.013), GRAY, (-0.5 - 0.5 * col, 0.12 * (3 - row), 1.3 + 0.1 * row), (0.3 * (row - 2), -0.4, 0.5 * (row - 3)), 0.6 + 0.03 * row, TILT, 0)
+for col, (u0, u1) in enumerate(((0.2, 0.5), (0.58, 0.88))):
+    for row in range(3):
+        y = -0.36 - row * 0.085
+        part(sheet(-1, u0, u1, y - 0.013, y + 0.013), GRAY, (-0.5 - 0.5 * col, -0.3 - 0.1 * row, 1.1), (0.4, -0.4, 0.4 * (row - 1)), 0.7, TILT, 0)
+
+# The right page: the diamond of the logo in a ring
+ring_at = 0.56
 bm = bmesh.new()
-for z in (0.0, 0.02):
-    vs = [bm.verts.new((0.34 + dx, 0.335 + dy, 0.02 + page((0.34 + dx) / HALF, 0.12) * 1.1 + z)) for dx, dy in ((-0.1, 0), (0, -0.17), (0.1, 0), (0, 0.17))]
-    bm.faces.new(vs if z else vs[::-1])
-bm.verts.ensure_lookup_table()
+rows = []
+for rad, up in ((0.3, -0.004), (0.3, 0.014), (0.25, 0.014), (0.25, -0.004)):
+    rows.append([bm.verts.new((ring_at + rad * cos(2 * pi * k / 56), 0.14 + rad * sin(2 * pi * k / 56), top_of(ring_at + rad * cos(2 * pi * k / 56)) + up)) for k in range(56)])
+for a, b in zip(rows, rows[1:]):
+    for k in range(56):
+        bm.faces.new((a[k], a[(k + 1) % 56], b[(k + 1) % 56], b[k]))
+part(bm, RED, (0.5, 0.3, 1.4), (0.8, 0.5, 0.4), 0.7, TILT, 0)
+bm = bmesh.new()
+tips = [(ring_at - 0.1, 0.14), (ring_at, 0.14 - 0.175), (ring_at + 0.1, 0.14), (ring_at, 0.14 + 0.175)]
+low, high = [[bm.verts.new((x, y, top_of(x) + up)) for x, y in tips] for up in (-0.004, 0.026)]
+bm.faces.new(low); bm.faces.new(high[::-1])
 for k in range(4):
-    bm.faces.new([bm.verts[k], bm.verts[(k + 1) % 4], bm.verts[4 + (k + 1) % 4], bm.verts[4 + k]])
-part(bm, GLOW, (0.3, 0.3, 1.9), (0.6, 0.6, 1.2), 0.8, TILT, 0.003)
-part(box(-0.075, 0.075, -TALL - 0.08, TALL + 0.08, -0.075, 0.0), RED, (0, 0, -1.1), (0, 0.4, 0), 0.05, TILT, 0.025)     # spine
-part(box(-0.018, 0.018, -TALL + 0.01, TALL - 0.01, 0.0, 0.06), GLOW, (0, 0, 0.9), (0.4, 0, 0), 0.45, TILT, 0.005)         # light in the fold
-ribbon = [(0.0, TALL * 0.9, 0.15), (0.03, TALL * 0.3, 0.12), (0.05, -TALL * 0.4, 0.11), (0.06, -TALL - 0.05, 0.1), (0.08, -TALL - 0.22, -0.02)]
+    bm.faces.new((low[k], low[(k + 1) % 4], high[(k + 1) % 4], high[k]))
+part(bm, GLOW, (0.4, 0.4, 1.9), (0.6, 0.6, 1.2), 0.8, TILT, 0.004)
+for row in range(3):
+    y = -0.33 - row * 0.085
+    part(sheet(1, 0.26, 0.86 - (0.2 if row == 2 else 0), y - 0.013, y + 0.013), GRAY, (0.8, -0.3 - 0.1 * row, 1.1), (0.4, 0.4, 0.4 * (row - 1)), 0.7, TILT, 0)
+
+# One page that is just being turned: it rises out of the fold and curls over
+for n, (angle, bend, size) in enumerate(((98, 52, 0.5),)):
+    pts, x, z, steps = [], 0.004, 0.07, 22
+    for k in range(steps + 1):
+        pts.append((x, z))
+        a = radians(angle + bend * (k / steps) ** 1.5)
+        x, z = x + cos(a) * size / steps, z + sin(a) * size / steps
+    other = []
+    for k, (px, pz) in enumerate(pts):
+        a = radians(angle + bend * (k / steps) ** 1.5)
+        other.append((px - sin(a) * 0.007, pz + cos(a) * 0.007))
+    part(prism(pts + other[::-1], -TALL + 0.01, TALL - 0.01), WHITE, (0.25 - 0.5 * n, 0.3, 1.0 + 0.3 * n), (0.3, 0.6 - 1.2 * n, 0.3), 0.5 + 0.2 * n, TILT, 0)
+
+# The round spine, small bands at its ends, the light in the fold and a ribbon
+back = [(0.13 * cos(radians(a)), -0.015 - 0.085 * sin(radians(a))) for a in range(0, 181, 12)]
+part(prism(back, -TALL - 0.08, TALL + 0.08), RED, (0, 0, -1.2), (0, 0.4, 0), 0.05, TILT, 0.01)
+for t in (-1, 1):
+    part(prism([(0.085 * cos(radians(a)), 0.0 + 0.05 * sin(radians(a))) for a in range(0, 181, 20)], *sorted((t * (TALL - 0.005), t * (TALL + 0.03)))), BLACK, (0, t * 0.6, -0.4), (0.6 * t, 0, 0), 0.3, TILT, 0.004)
+part(box(-0.014, 0.014, -TALL + 0.01, TALL - 0.01, 0.0, 0.085), GLOW, (0, 0, 0.9), (0.4, 0, 0), 0.45, TILT, 0.004)
 smooth = []
+ribbon = [(0.05, -TALL * 0.5, 0.11), (0.07, -TALL - 0.03, 0.1), (0.1, -TALL - 0.14, 0.02), (0.1, -TALL - 0.3, -0.08)]
 for i in range(len(ribbon) - 1):
     for k in range(6):
         smooth.append(Vector(ribbon[i]).lerp(Vector(ribbon[i + 1]), k / 6))
-part(sweep(smooth, 0.07, 0.014, 2, Vector((0, 0.1, 1))), RED, (0.1, -0.9, 0.7), (0.8, 0, 0.3), 0.75, TILT, 0)
+part(sweep(smooth, 0.075, 0.014, 2, Vector((0, 0.1, 1))), RED, (0.1, -0.9, 0.7), (0.8, 0, 0.3), 0.75, TILT, 0)
 
 # ---------- 2. The tools: a screwdriver crossed with a wrench ----------
 start("Tool")

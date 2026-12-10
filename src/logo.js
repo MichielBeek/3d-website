@@ -8,8 +8,8 @@ const LIFT = 0.35 // and this much higher, to keep some air above the letters
 const MIDDLE = 0.95 // moves the whole logo to the middle of the screen
 const WIDTH = 7.86
 const HEIGHT = 5.6
-const STIFF = 85 // the springs that pull the blocks back in place
-const DAMP = 11
+const STIFF = 120 // the springs that pull the blocks back in place
+const DAMP = 13
 const BURST = 0.8 // seconds that the blocks stay apart after a click
 
 const clamp = (x) => Math.min(1, Math.max(0, x))
@@ -178,6 +178,7 @@ export function createLogo(gltf, environment, pin, calm) {
   const pointer = { x: 0, y: 0, active: false }
   const aim = new THREE.Vector3(99, 99, 0)
   const p = new THREE.Vector3()
+  const turned = new THREE.Quaternion()
   let W = 1
   let H = 1
   let home = 14
@@ -186,6 +187,7 @@ export function createLogo(gltf, environment, pin, calm) {
   let hold = 0 // 1 while the mouse is on the logo: it then turns to face you
   let hit = calm ? -99 : -0.1 // when the last click was; starts with a burst that comes together
   let waveAt = -99
+  let tossed = -99 // when the letters were last thrown up
   let power = 0
   let look = 0
   let lookY = 0
@@ -207,7 +209,11 @@ export function createLogo(gltf, environment, pin, calm) {
     findAim()
     overEmblem = Math.hypot(aim.x, aim.y - MIDDLE - LIFT) < 1.06 * EMBLEM * 1.12
     const y = aim.y - MIDDLE
-    if (y < -1.5 && y > -2.95) overLetter = letters.findIndex((l) => Math.abs(aim.x - l.home.x) < 0.58)
+    // The nearest letter, also between the letters and on the line below
+    if (y < -1.35 && y > -3.5 && Math.abs(aim.x) < 4.1) {
+      const gap = (l) => Math.abs(aim.x - l.home.x)
+      overLetter = letters.reduce((best, l, i) => (gap(l) < gap(letters[best]) ? i : best), 0)
+    }
   }
 
   function move(s, dt, stiff = STIFF, damp = DAMP) {
@@ -219,6 +225,18 @@ export function createLogo(gltf, environment, pin, calm) {
     }
     s.mesh.position.copy(s.pos)
     s.mesh.rotation.set(s.rot.x, s.rot.y, s.rot.z)
+  }
+
+  // Letters near the mouse come up to it and turn their face to it
+  function lean(l, much) {
+    const dx = aim.x - l.home.x
+    const dy = aim.y - MIDDLE - l.home.y
+    l.near = pointer.active ? Math.exp(-((dx / 1.5) ** 2) - (dy / 1.3) ** 2) * much : 0
+    l.wantPos.x += dx * l.near * 0.35
+    l.wantPos.y += dy * l.near * 0.4
+    l.wantPos.z += l.near * 0.95
+    l.wantRot.x -= dy * l.near * 0.7
+    l.wantRot.y += dx * l.near * 0.7
   }
 
   function place(s) {
@@ -271,16 +289,29 @@ export function createLogo(gltf, environment, pin, calm) {
       if (overEmblem) {
         hit = time
         waveAt = time
+        waveFrom.copy(halo.position)
       } else if (overLetter >= 0) {
-        letters[overLetter].turned += Math.PI * 2
-        letters.forEach((l, i) => { l.vel.z += 7 * Math.exp(-Math.abs(i - overLetter) * 0.8) })
+        // The whole word is thrown up from where you click, most of all the letter itself
+        letters[overLetter].turned += Math.PI * 4
+        waveAt = time
+        waveFrom.copy(aim)
+        tossed = time
+        letters.concat(tag).forEach((l, i) => {
+          const away = l.home.x - letters[overLetter].home.x
+          const force = Math.exp(-Math.abs(away) * 0.35)
+          l.vel.z += (26 + chance(i, 21) * 14) * force
+          l.vel.y += (8 + chance(i, 22) * 16) * force
+          l.vel.x += Math.sign(away) * (5 + chance(i, 23) * 8) * force
+          l.spin.x += (chance(i, 24) - 0.5) * 34 * force
+          l.spin.z += (chance(i, 25) - 0.5) * 22 * force
+        })
       }
     },
     update(dt) {
       const d = this.dive
       time += calm ? 0 : dt
       if (calm) dt = 0
-      const steady = 1 - Math.exp(-4 * dt)
+      const steady = 1 - Math.exp(-9 * dt)
 
       // ---- Camera ----
       const into = smooth(d / 0.45)
@@ -291,8 +322,11 @@ export function createLogo(gltf, environment, pin, calm) {
         overEmblem = false
         overLetter = -1
       }
-      power += ((overEmblem ? 1 : 0) - power) * (1 - Math.exp(-7 * dt))
-      hold += ((overEmblem || d > 0.02 ? 1 : 0) - hold) * (1 - Math.exp(-3.5 * dt))
+      // The blocks feel the mouse from a distance
+      const reach = Math.hypot(aim.x, aim.y - MIDDLE - LIFT)
+      const felt = pointer.active && d <= 0.15 ? 1 - smooth((reach - 2) / 1.6) : 0
+      power += (felt - power) * (1 - Math.exp(-9 * dt))
+      hold += ((felt > 0.4 || d > 0.02 ? 1 : 0) - hold) * (1 - Math.exp(-3.5 * dt))
 
       pin.style.cursor = overEmblem || overLetter >= 0 ? 'pointer' : ''
 
@@ -306,33 +340,39 @@ export function createLogo(gltf, environment, pin, calm) {
         lookY += ((pointer.active ? pointer.y : 0) - lookY) * steady
       }
       const free = 1 - into
-      emblem.rotation.set(-lookY * 0.25 * hold * free, spin + look * 0.35 * hold * free, 0)
-      logo.rotation.set(-lookY * 0.06 * free, (calm ? 0.2 : Math.sin(time * 0.4) * 0.22 + look * 0.1) * free, 0)
-      emblem.position.y = LIFT + Math.sin(time * 0.9) * 0.04 * free
+      emblem.rotation.set(-lookY * 0.6 * hold * free, spin + look * 0.95 * hold * free, 0)
+      logo.rotation.set(-lookY * 0.14 * free, (calm ? 0.2 : Math.sin(time * 0.4) * 0.16 + look * 0.24) * free, 0)
+      // The emblem leans over to the mouse
+      emblem.position.x = look * 0.3 * free
+      emblem.position.y = LIFT + (Math.sin(time * 0.9) * 0.04 + lookY * 0.14) * free
       logo.updateMatrixWorld()
 
       // ---- Blocks ----
       const since = time - hit
       const apart = smooth((d - 0.45) / 0.45) * 0.6
       let total = 0
+      turned.copy(emblem.quaternion).premultiply(logo.quaternion).invert()
       blocks.forEach((b) => {
         // By themselves: a wave runs around the ring, and now and then a block slides out
         const ripple = Math.max(0, Math.sin(b.angle * 2 - time * 1.1 + (b.inner ? 1.3 : 0))) ** 4
         const solo = Math.max(0, Math.sin(time * b.beat + b.phase)) ** 10
-        // Under the mouse: blocks move away from it, towards you
+        // Near the mouse: blocks come loose, towards you and towards the mouse
         emblem.localToWorld(p.copy(b.home))
         const far = Math.hypot(p.x - aim.x, p.y - aim.y)
-        b.near = Math.exp(-((far / 0.75) ** 2))
+        b.near = Math.exp(-((far / 1.15) ** 2))
         const push = b.near * power
         const idle = calm ? 0 : (ripple * 0.13 + solo * 0.22) * (1 - power * 0.6)
-        const out = idle + push * 0.42
-        const burst = since < BURST + b.late ? 1 - Math.exp(-Math.max(0, since) * 9) : 0
+        const out = idle + push * 0.34
+        const burst = since < BURST + b.late ? (1 - Math.exp(-Math.max(0, since) * 9)) * 1.5 : 0
         const blow = burst + apart
         const front = Math.cos(spin) < 0 ? -1 : 1
         b.wantPos.copy(b.home).addScaledVector(b.out, out * (b.inner ? 0.12 : 0.8))
         b.wantPos.z += out * b.side * (push > 0.1 ? front : b.phase > 3.14 ? 1 : -1)
         b.wantPos.addScaledVector(b.far, blow)
-        const tilt = push * 0.55 + solo * 0.12
+        // Magnet: from the block to the mouse, measured in the emblem's own turned axes
+        p.set(aim.x - p.x, aim.y - p.y, 0.9).multiplyScalar(push * 0.5).applyQuaternion(turned)
+        b.wantPos.add(p)
+        const tilt = push * 0.9 + solo * 0.12
         b.wantRot.set(-b.out.y * tilt * front, b.out.x * tilt * front, 0).addScaledVector(b.tumble, blow * 0.5)
         if (calm) place(b)
         move(b, dt)
@@ -346,6 +386,7 @@ export function createLogo(gltf, environment, pin, calm) {
       // ---- Letters ----
       const sweep = ((time * 0.16) % 1) * 16 - 8 // a shine that runs past every few seconds
       const drop = smooth((d - 0.04) / 0.34)
+      const loose = time - tossed < 1.3 // thrown letters hang on slack springs for a moment
       letters.forEach((l, i) => {
         const on = overLetter === i ? 1 : 0
         const shine = calm ? 0 : Math.exp(-((l.home.x - sweep) ** 2) * 1.5)
@@ -353,9 +394,10 @@ export function createLogo(gltf, environment, pin, calm) {
         l.wantPos.z += on * 0.45 + shine * 0.14
         l.wantPos.y += on * 0.06 - drop * (2.5 + i % 3)
         l.wantRot.set(on * -0.12, l.turned + on * 0.3 * Math.sin(time * 3), 0)
+        lean(l, 1)
         if (calm) place(l)
-        move(l, dt, 60, 9)
-        l.heat += (on * 0.75 + shine * 0.16 - l.heat) * (calm ? 1 : 1 - Math.exp(-8 * dt))
+        move(l, dt, loose ? 34 : 75, loose ? 4.5 : 9)
+        l.heat += (on * 0.75 + l.near * 0.25 + shine * 0.16 - l.heat) * (calm ? 1 : 1 - Math.exp(-8 * dt))
         l.mesh.material.emissiveIntensity = l.heat
       })
       tag.forEach((l) => {
@@ -364,8 +406,9 @@ export function createLogo(gltf, environment, pin, calm) {
         l.wantPos.z += shine * 0.2
         l.wantPos.y -= drop * 4
         l.wantRot.set(0, 0, 0)
+        lean(l, 0.6)
         if (calm) place(l)
-        move(l, dt, 60, 9)
+        move(l, dt, loose ? 34 : 60, loose ? 4.5 : 9)
         l.mesh.material.emissiveIntensity = 0.45 + shine * 0.5
       })
 
@@ -392,7 +435,7 @@ export function createLogo(gltf, environment, pin, calm) {
       H = h
       camera.aspect = w / h
       const size = 2 * Math.tan(THREE.MathUtils.degToRad(14))
-      home = Math.max(HEIGHT / 0.76 / size, WIDTH / 0.84 / size / camera.aspect)
+      home = Math.max(HEIGHT / 0.7 / size, WIDTH / 0.84 / size / camera.aspect)
       camera.updateProjectionMatrix()
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
     },

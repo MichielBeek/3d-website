@@ -211,12 +211,23 @@ function setUpScroll(opening, ribbon, film, icons) {
     return
   }
 
+  const kanji = document.querySelector('#ribbon .kanji')
   // The brush: scrolling paints the characters. At the end they stay on screen for a moment.
   gsap
-    .timeline({ scrollTrigger: { trigger: el.ribbon, start: 'top 45%', end: 'bottom bottom', scrub: 0.5 } })
-    .to(ribbon, { progress: 1, duration: 0.78, ease: 'none' })
-    .to(ribbon, { reveal: 1, duration: 0.2, ease: 'none' }, 0.6)
-    .to({}, { duration: 0.2 })
+    .timeline({ scrollTrigger: { trigger: el.ribbon, start: 'top 45%', end: 'bottom bottom', scrub: 0.8 } })
+    // The two characters below the title fade in together with the last stroke
+    .to(ribbon, { progress: 1, duration: 0.66, ease: 'none', onUpdate: () => kanji.classList.toggle('shown', ribbon.progress > 0.9) })
+    .to(ribbon, { reveal: 1, duration: 0.18, ease: 'none' }, 0.5)
+    .to({}, { duration: 0.32 })
+  // The title fades in one second after the brush has started
+  const title = document.querySelector('#ribbon h2')
+  let wait
+  ScrollTrigger.create({
+    trigger: el.ribbon,
+    start: 'top 25%',
+    onEnter: () => { wait = gsap.delayedCall(1, () => title.classList.add('shown')) },
+    onLeaveBack: () => { wait?.kill(); title.classList.remove('shown') },
+  })
 
   // The opening: scrolling flies the camera through the logo
   gsap
@@ -244,12 +255,12 @@ function setUpScroll(opening, ribbon, film, icons) {
     .to('#finale .blackout', { opacity: 1, duration: 6, ease: 'none' }, STOP - 6)
     .to({}, { duration: 8 })
 
-  // The icons: they appear out of the dark in parts, come together, and then wait for the mouse
+  // The icons: the camera flies through the loose parts, backs out while everything comes together, and then they wait for the mouse
   gsap
     .timeline({ scrollTrigger: { trigger: el.icons, start: 'top 20%', end: 'bottom bottom', scrub: 0.5 } })
-    .fromTo('#icons .blackout', { opacity: 1 }, { opacity: 0, duration: 0.12, ease: 'none' }, 0)
-    .to(icons, { progress: 1, duration: 0.7, ease: 'none' }, 0.1)
-    .to({}, { duration: 0.2 })
+    .fromTo('#icons .blackout', { opacity: 1 }, { opacity: 0, duration: 0.07, ease: 'none' }, 0)
+    .to(icons, { progress: 1, duration: 0.82, ease: 'none' }, 0.02)
+    .to({}, { duration: 0.16 })
 }
 
 function setUpPointer(pile, opening, film, ribbon, icons) {
