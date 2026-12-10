@@ -38,8 +38,8 @@ const WIDE = 44 // the lens inside the parts
 const chance = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s) }
 const clamp = (x) => Math.min(1, Math.max(0, x))
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x))
-// Ends with a small overshoot, so a part clicks into place
-const snap = (x) => { const t = clamp(x) - 1; return 1 + 2.2 * t ** 3 + 1.2 * t ** 2 }
+// Sets off gently, passes its place a little and settles, so a part clicks in without a jolt
+const snap = (x) => { const t = clamp(x); return t ** 3 * (t * (6 * t - 15) + 10) + 7 * t ** 4 * (1 - t) ** 2 }
 
 export function createIcons(gltf, environment, calm) {
   const scene = new THREE.Scene()
@@ -89,8 +89,17 @@ export function createIcons(gltf, environment, calm) {
         if (radius < 0.5) shine.push([o, center, radius])
       }
       const n = parts.length
+      o.geometry.computeBoundingBox()
+      const mid = o.geometry.boundingBox.getCenter(new THREE.Vector3())
+      const reach = o.geometry.boundingBox.getSize(new THREE.Vector3()).length() / 2
       parts.push({
         o,
+        // While loose, every part spins around its own middle; big ones calmer than small ones
+        mid,
+        axis: new THREE.Vector3(chance(n * 5 + i * 31 + 1) - 0.5, chance(n * 7 + i * 17 + 2) - 0.5, chance(n * 11 + i * 13 + 3) - 0.5).normalize(),
+        speed: (chance(n * 13 + i) < 0.5 ? -1 : 1) * (0.5 + chance(n * 19 + i) * 0.5) * Math.min(1.8, 0.9 / (0.25 + reach)),
+        angle: 0,
+        stop: null, // the whole turn where its spinning will end
         home: o.position.clone(),
         out: new THREE.Vector3(...o.userData.out).multiplyScalar(SPREAD).add(new THREE.Vector3(0, 0, (chance(n * 3 + i) - 0.45) * 1.5)),
         turn: new THREE.Vector3(...o.userData.turn),
@@ -105,7 +114,7 @@ export function createIcons(gltf, environment, calm) {
       o.add(s)
       return s
     })
-    return { spot, holder, halo, glow, spots, parts, built: 0, amount: 0, pressed: 0, flash: 0, rest: icon === 'Headset' ? -0.4 : 0 }
+    return { spot, holder, halo, glow, spots, parts, built: 0, amount: 0, pressed: 0, flash: 0, swell: 0, rest: icon === 'Headset' ? -0.4 : 0 }
   })
 
   // Red sparks, so the dark in between isn't empty
@@ -119,10 +128,16 @@ export function createIcons(gltf, environment, calm) {
   scene.add(sparks)
 
   const box = new THREE.Vector3(1.18, 1.12, 0.3)
+  const turned = new THREE.Quaternion()
+  const shift = new THREE.Vector3()
   const corner = new THREE.Vector3()
   let time = 0
   let column = false
   let progress = calm ? 1 : 0
+  // What you see glides after the scroll position, so the steps of a mouse wheel melt together.
+  // Not at the start: there the camera has to follow the film exactly.
+  let glide = progress
+  let shown = progress
   let far = 10
   const tan = (degrees) => Math.tan((degrees * Math.PI) / 360)
 
@@ -177,7 +192,7 @@ export function createIcons(gltf, environment, calm) {
   // The icons stand next to each other, or below each other on a narrow screen. When the camera
   // has backed out they're small, so then they stand further apart.
   const line = () => icons.forEach(({ spot }, i) => {
-    const apart = 1 + (column ? 0.25 : 0.5) * smooth((progress - OPEN) / (1 - OPEN))
+    const apart = 1 + (column ? 0.25 : 0.5) * smooth((shown - OPEN) / (1 - OPEN))
     spot.position.set(column ? 0 : (i - 1) * 2.95 * apart, column ? (1 - i) * 3.05 * apart + 0.2 : 0.25, 0)
   })
   function fly(s) {
@@ -204,7 +219,7 @@ export function createIcons(gltf, environment, calm) {
     hover: -1,
     mouse: 0,
     get ready() {
-      return !calm && this.progress > 0.985
+      return !calm && shown > 0.985
     },
     press(i) {
       icons[i].pressed = 1
@@ -234,23 +249,27 @@ export function createIcons(gltf, environment, calm) {
       const wide = column ? 3.4 : 13
       const high = column ? 13.4 : 9.2
       far = Math.max(wide / (2 * tan(FOV) * camera.aspect), high / (2 * tan(FOV)))
-      fly(this.progress)
+      fly(shown)
     },
     update(dt) {
       if (!calm) time += dt
       const ease = 1 - Math.exp(-9 * dt)
+      glide += (progress - glide) * (1 - Math.exp(-6 * dt))
+      shown = calm ? progress : THREE.MathUtils.lerp(progress, glide, smooth((progress - 0.15) / 0.25))
       line()
       sparks.position.set(Math.sin(time * 0.13) * 0.4, ((time * 0.06) % 1) - 0.5, 0)
       icons.forEach((icon, i) => {
         // All three at exactly the same time
-        const t = clamp((this.progress - OPEN) / (CLOSED - OPEN))
+        const t = clamp((shown - OPEN) / (CLOSED - OPEN) + 0.0005)
         if (t >= 1 && icon.built < 1) icon.flash = calm ? 0 : 1
         icon.built = t
         icon.amount += ((this.hover === i ? 1 : 0) - icon.amount) * ease
         icon.pressed *= Math.exp(-5 * dt)
         icon.flash *= Math.exp(-2.2 * dt)
+        icon.swell += (icon.flash - icon.swell) * (1 - Math.exp(-10 * dt))
 
-        for (const { o, home, out, turn, order, phase } of icon.parts) {
+        for (const part of icon.parts) {
+          const { o, home, out, turn, order, phase, mid, axis, speed } = part
           const k = t >= 1 ? 1 : snap((t - order * 0.4) / 0.58)
           const loose = 1 - k
           // A click makes the parts jump apart for a moment
@@ -268,6 +287,22 @@ export function createIcons(gltf, environment, calm) {
             turn.y * spin + Math.cos(time * 0.4 + phase) * sway,
             turn.z * spin,
           )
+          // The cushion at the cut has to stay facing you
+          if (o.name === CUSHION) continue
+          // It keeps spinning while it comes in, slower and slower, and always the same way round
+          // until it reaches a whole turn, which is its own stand again
+          const full = Math.PI * 2
+          const way = Math.sign(speed)
+          const e = clamp(k)
+          if (e === 0) part.stop = null
+          else part.stop ??= way * Math.ceil((part.angle * way) / full + 0.15) * full
+          if (!calm) part.angle += speed * dt * (1 - e)
+          if (part.stop !== null && (part.angle - part.stop) * way > 0) part.angle = part.stop
+          const angle = part.stop === null ? part.angle : THREE.MathUtils.lerp(part.angle, part.stop, e)
+          // Turn around the middle of the part, not around the point it was built around
+          shift.copy(mid).multiply(o.scale).applyQuaternion(o.quaternion)
+          o.quaternion.multiply(turned.setFromAxisAngle(axis, angle))
+          o.position.add(shift).sub(corner.copy(mid).multiply(o.scale).applyQuaternion(o.quaternion))
         }
 
         // Loose icons turn slowly; the finished ones float, and look at the mouse
@@ -279,13 +314,13 @@ export function createIcons(gltf, environment, calm) {
           0,
         )
         icon.holder.position.set(0, done * Math.sin(time * 1.3 + i * 1.3) * 0.04, a * 0.3)
-        icon.holder.scale.setScalar(1 + a * 0.08 + icon.flash * 0.04)
+        icon.holder.scale.setScalar(1 + a * 0.08 + icon.swell * 0.04)
         for (const s of icon.spots) s.material.opacity = 0.7 + Math.sin(time * 2.2 + i) * 0.25
         icon.halo.material.opacity = 0.25 + icon.flash * 0.5 + a * 0.35
         if (icon.glow) icon.glow.emissiveIntensity = 0.6 + 1.2 * done + Math.sin(time * 2.2 + i) * 0.6 * done + icon.flash * 5 + a * 1.2
       })
-      fly(this.progress)
-      shoot(this.progress)
+      fly(shown)
+      shoot(shown)
     },
   }
 }

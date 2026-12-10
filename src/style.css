@@ -57,16 +57,16 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
-  top: 3.5vh;
+  top: 1.8vh;
   width: min-content;
   color: var(--cream);
   opacity: 0;
 }
-/* White headline with a smaller red line below it */
+/* White headline with a big red line below it */
 .caption .sub {
-  margin-top: 0.9rem;
-  font: 500 clamp(1.05rem, 1.5vw, 1.5rem) / 1.3 'Instrument Sans Variable', sans-serif;
-  letter-spacing: 0;
+  margin-top: 4vh;
+  font: 500 clamp(2rem, min(7.5vw, 13vh), 8rem) / 1.05 'Instrument Sans Variable', sans-serif;
+  letter-spacing: -0.02em;
   color: #f00;
 }
 .caption { pointer-events: none; }
@@ -79,6 +79,8 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
 #finale .pin .pin { position: absolute; inset: 0; height: auto; visibility: hidden; }
 #finale.second { color: #fff; }
 #finale.second .pin .pin { visibility: visible; }
+/* Names under the icons: only without motion. Otherwise the HUD shows them above the icons. */
+html:not(.still) .name { display: none; }
 .name { position: absolute; top: 0; left: 0; font: 600 clamp(1rem, 1.5vw, 1.5rem) / 1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; pointer-events: none; }
 
 /* HUD over the machines */
@@ -118,14 +120,15 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
 .leader::after { content: ''; position: absolute; left: -3px; bottom: -3px; width: 7px; height: 7px; background: #f00; rotate: 45deg; }
 .tip {
   --cut: 18px;
-  max-width: min(24rem, calc(100vw - 32px));
-  padding: 1rem 1.4rem 1.1rem 1.25rem;
+  width: min(24rem, calc(100vw - 32px));
+  padding: 1rem 1.4rem 0.7rem;
+  text-align: center;
   color: #fff;
   /* Red outline with a cut corner: a red shape, with a dark one on top */
   background: #f00;
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
 }
-.open .tip { animation: tip-open 0.35s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+.open .tip { animation: tip-open 0.2s ease-out both; }
 .tip::before {
   content: '';
   position: absolute;
@@ -135,23 +138,28 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
   background: repeating-linear-gradient(rgb(255 0 0 / 0.07) 0 1px, transparent 1px 4px), linear-gradient(100deg, #2a0000, #080000 60%);
 }
 .tip { isolation: isolate; }
-.tip strong {
-  display: block;
-  font: 600 clamp(1.25rem, 1.9vw, 1.8rem) / 1.15 var(--display);
+/* The names: light red at rest, white inside the box */
+.tip strong, .label {
+  font: 600 var(--label) / 1.15 var(--display);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.tip p { margin-top: 0.5rem; font-size: 0.95rem; line-height: 1.45; color: #e8d6d6; }
-@keyframes tip-open {
-  from { clip-path: polygon(0 45%, 0 45%, 0 45%, 0 55%, 0 55%); }
-  45% { clip-path: polygon(0 45%, 100% 45%, 100% 45%, 100% 55%, 0 55%); }
-}
+.tip strong { display: block; width: max-content; margin: 0.6rem auto 0; }
+.label { position: absolute; top: 0; left: 0; color: #ff8080; cursor: pointer; touch-action: manipulation; animation: appear 0.4s ease both; text-shadow: 0 0 8px #000; }
+.hud.products { --label: clamp(0.85rem, min(1.25vw, 2.4vh), 1.4rem); }
+.hud.symbols { --label: clamp(1.15rem, 1.9vw, 1.8rem); }
+@keyframes appear { from { opacity: 0; } }
+.tip p { font-size: 0.95rem; line-height: 1.45; color: #e8d6d6; }
+@keyframes tip-open { from { opacity: 0; } }
 
 .caption.left { left: var(--gutter); }
 .caption.right { right: var(--gutter); }
 
 @media (max-width: 700px) {
   .caption { right: var(--gutter); left: var(--gutter); }
+  .caption .sub { font-size: 11vw; }
+  /* Five machines side by side leave no room, so their names stand upright */
+  .hud.products .label { writing-mode: vertical-rl; rotate: 180deg; }
 }
 
 /* The arrows that say: there is more below */
@@ -172,19 +180,19 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
   transition: opacity 0.5s, visibility 0.5s;
 }
 #scroll-cue.away { opacity: 0; visibility: hidden; }
-#scroll-cue span { display: block; margin-bottom: 0.5rem; }
-#scroll-cue svg { display: block; width: 3.1rem; height: 2.9rem; margin: 0 auto; overflow: visible; fill: none; stroke: currentColor; stroke-width: 6.5; stroke-linejoin: miter; filter: drop-shadow(0 0 6px rgb(255 0 0 / 0.55)); }
-#scroll-cue { animation: nudge 1.8s ease-in-out infinite; }
-#scroll-cue path { animation: flow 1.8s ease-in-out infinite; }
-#scroll-cue path:nth-child(2) { animation-delay: 0.2s; }
-#scroll-cue path:nth-child(3) { animation-delay: 0.4s; }
+#scroll-cue.aside { left: auto; right: 0; margin: 0; }
+#scroll-cue svg { display: block; width: 1.9rem; height: 2.9rem; margin: 0 auto 0.55rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 6px rgb(255 0 0 / 0.55)); }
+#scroll-cue span { display: block; }
+/* The wheel of the mouse rolls down, over and over */
+#scroll-cue path { stroke-width: 3.5; animation: wheel 1.8s ease-in-out infinite; }
 #scroll-cue:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@keyframes flow {
-  0%, 100% { opacity: 0.35; transform: translateY(-2px); }
-  40% { opacity: 1; transform: translateY(3px); }
+@keyframes wheel {
+  0% { opacity: 0; transform: translateY(-2px); }
+  25% { opacity: 1; }
+  75% { opacity: 0; transform: translateY(11px); }
+  100% { opacity: 0; transform: translateY(11px); }
 }
-@keyframes nudge { 50% { translate: 0 6px; } }
-.still #scroll-cue, .still #scroll-cue path { animation: none; }
+.still #scroll-cue path { animation: none; }
 /* On a phone the titles fill the width, so the arrows move to the corner */
 @media (max-width: 700px) {
   #scroll-cue { left: auto; right: 0; bottom: 0.6rem; width: 6rem; font-size: 0.95rem; }

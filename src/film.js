@@ -165,10 +165,11 @@ export function createFilm(gltf, environment, calm) {
     const row = calm ? 0 : 1 - smooth(f, START + 3, 95)
     camera.aspect = W / H
     const closer = 1 - (camera.aspect < 0.8 ? 0.7 : 0.45) * smooth(f, SEAM - 3, SEAM) // so the panel really fills the screen
-    const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect) * closer
+    const small = camera.aspect < 0.8 ? 1 : 1 + row * 0.45 // makes room for the title above
+    const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect) * closer * small
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
     // While the whole row stands still it sits lower, which leaves the top for the big title
-    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.03 : 0.19) * row, W, H)
+    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.06 : 0.315) * row, W, H)
   }
 
   return {

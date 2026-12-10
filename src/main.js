@@ -57,11 +57,12 @@ async function start() {
   const closer = createLogo(copy, studio, el.stage, calm)
   const pile = createPile(kinds, daylight, closer, { calm, seed: 11 })
   const film = createFilm(movie, daylight, calm)
-  const hud = createHud(el.pin, film, PRODUCTS, calm)
+  const hud = createHud(el.pin, film, PRODUCTS, 'products')
   if (!calm) el.pin.append(el.iconsPin) // the icons follow the film without a break
   const icons = createIcons(symbols, daylight, calm)
-  const iconsHud = createHud(el.iconsPin, icons, ICONS, calm)
+  const iconsHud = createHud(el.iconsPin, icons, ICONS, 'symbols')
 
+  const cue = document.querySelector('#scroll-cue')
   setUpScroll(opening, film, icons)
   setUpPointer(pile, opening, closer, film, icons)
 
@@ -176,6 +177,8 @@ async function start() {
     const second = !calm && film.pose.frame >= SEAM - 0.01
     const seeIcons = calm ? visible(ico) : seeFinale && second
     el.finale.classList.toggle('second', second)
+    // Among the products the scroll sign steps aside, to not stand in front of a machine
+    cue.classList.toggle('aside', seeFinale && film.ready)
     const moved = scrollY !== lastScroll
     if (ready.length) drawOnce(ready.shift())
     // Nothing changed? Then draw nothing, which saves battery
