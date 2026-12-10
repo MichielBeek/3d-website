@@ -133,6 +133,7 @@ export function createIcons(gltf, environment, calm) {
   const corner = new THREE.Vector3()
   let time = 0
   let column = false
+  let lower = 0.08
   let progress = calm ? 1 : 0
   // What you see glides after the scroll position, so the steps of a mouse wheel melt together.
   // Not at the start: there the camera has to follow the film exactly.
@@ -200,6 +201,9 @@ export function createIcons(gltf, environment, calm) {
     camera.position.copy(position)
     camera.rotation.set(tilt, turn - Math.PI / 2, 0, 'YXZ')
     camera.fov = THREE.MathUtils.lerp(WIDE, FOV, smooth((s - 0.42) / 0.58))
+    // At the end everything stands a little lower, to make room for the heading above
+    const down = (column ? 0.05 : lower) * smooth((s - OPEN) / (1 - OPEN))
+    camera.setViewOffset(1000 * camera.aspect, 1000, 0, -1000 * down, 1000 * camera.aspect, 1000)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     torch.position.copy(camera.position)
@@ -241,13 +245,15 @@ export function createIcons(gltf, environment, calm) {
     setShadows(on) {
       showShadows(key, on)
     },
-    resize(w, h) {
+    resize(w, h, headroom = 0) {
       // Next to each other, or below each other on a narrow screen
       camera.aspect = w / h
+      // The taller the heading is in the window, the lower the icons stand
+      lower = THREE.MathUtils.clamp(headroom - 0.15, 0.08, 0.24)
       column = camera.aspect < 0.8
       line()
       const wide = column ? 3.4 : 13
-      const high = column ? 13.4 : 9.2
+      const high = column ? 15 : 9.2
       far = Math.max(wide / (2 * tan(FOV) * camera.aspect), high / (2 * tan(FOV)))
       fly(shown)
     },

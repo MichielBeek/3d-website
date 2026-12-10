@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createFilm, SEAM, START } from './film.js'
 import { createIcons } from './icons.js'
 import { createHud } from './hud.js'
+import { createRedLine } from './redline.js'
 import { prepareMachines } from './machines.js'
 import { createLogo } from './logo.js'
 import { ICONS, PRODUCTS } from './products.js'
@@ -22,6 +23,7 @@ const el = {
   icons: document.querySelector('#icons'),
   iconsPin: document.querySelector('#icons .pin'),
   names: document.querySelectorAll('#icons .name'),
+  heading: document.querySelector('#icons .heading'),
   heroPin: document.querySelector('#hero .pin'),
   pile: document.querySelector('#pile'),
   stage: document.querySelector('#pile .stage'),
@@ -62,9 +64,13 @@ async function start() {
   const icons = createIcons(symbols, daylight, calm)
   const iconsHud = createHud(el.iconsPin, icons, ICONS, 'symbols')
 
+  const redLine = createRedLine(calm)
+  const sentence = document.querySelector('#pile h2')
   const cue = document.querySelector('#scroll-cue')
   setUpScroll(opening, film, icons)
   setUpPointer(pile, opening, closer, film, icons)
+  addEventListener('pointermove', (e) => { Object.assign(redLine.pointer, { x: e.clientX, y: e.clientY, active: e.pointerType === 'mouse' }) }, { passive: true })
+  root.addEventListener('pointerleave', () => { redLine.pointer.active = false })
 
   // ---- Sizes ----
   // Sharpness steps. If the page stutters we drop the shadows, then move right.
@@ -83,7 +89,24 @@ async function start() {
     opening.resize(el.heroPin.clientWidth, el.heroPin.clientHeight)
     pile.resize(el.stage.clientWidth, el.stage.clientHeight)
     film.resize(el.pin.clientWidth, calm ? H : el.pin.clientHeight)
-    icons.resize(el.iconsPin.clientWidth, el.iconsPin.clientHeight)
+    const headroom = (el.heading.getBoundingClientRect().bottom - el.iconsPin.getBoundingClientRect().top) / el.iconsPin.clientHeight
+    icons.resize(el.iconsPin.clientWidth, el.iconsPin.clientHeight, headroom)
+    // The red line is laid out around the two headlines
+    const pin = el.iconsPin.getBoundingClientRect()
+    const below = el.pile.getBoundingClientRect()
+    const words = sentence.getBoundingClientRect()
+    const stage = el.stage.getBoundingClientRect()
+    const ring = closer.ring(stage.width, stage.height)
+    redLine.resize({
+      w: W,
+      h: pin.height || H,
+      start: el.heading.getBoundingClientRect().bottom - pin.top,
+      top: words.top - below.top,
+      bottom: words.bottom - below.top,
+      logo: { x: ring.x, y: stage.top - below.top + ring.y, r: ring.r },
+      release: below.top + scrollY - (pin.height || H),
+      pixelRatio: renderer.getPixelRatio(),
+    })
     dirty = true
   }
   new ResizeObserver(resize).observe(document.body)
@@ -107,7 +130,7 @@ async function start() {
   // would freeze when you get there.
   const ready = []
   async function prepare() {
-    for (const view of [film, icons, pile, closer]) {
+    for (const view of [film, icons, pile, closer, redLine]) {
       await renderer.compileAsync(view.scene, view.camera)
       ready.push(view)
     }
@@ -189,6 +212,19 @@ async function start() {
 
     renderer.setScissor(0, 0, W, H)
     renderer.clear()
+    // The red line first, so everything else stands in front of it
+    const stage = el.stage.getBoundingClientRect()
+    const ring = closer.ring(stage.width, stage.height)
+    const withLine = redLine.update(dt, {
+      logo: { x: ring.x, y: stage.top + ring.y, r: ring.r },
+      scroll: scrollY,
+      top: el.iconsPin.getBoundingClientRect().top,
+      shown: calm || ((second || !seeFinale) && icons.built(0) > 0.8 && (seeFinale || seePile)),
+    })
+    if (withLine) {
+      renderer.setViewport(0, 0, W, H)
+      renderer.render(redLine.scene, redLine.camera)
+    }
     if (seeHero) opening.update(dt)
     if (seeFinale) {
       hud.update(el.pin.clientWidth, el.pin.clientHeight)
@@ -212,6 +248,7 @@ async function start() {
       const w = el.iconsPin.clientWidth
       const h = el.iconsPin.clientHeight
       iconsHud.update(w, h)
+      el.heading.style.opacity = Math.max(0, icons.built(0) * 5 - 4)
       el.names.forEach((name, i) => {
         const p = icons.foot(i, w, h)
         name.style.translate = `calc(${p.x}px - 50%) ${p.y}px`
@@ -221,6 +258,7 @@ async function start() {
     }
     if (seePile) {
       pile.update(dt)
+      closer.charge = redLine.charge
       closer.update(dt)
       draw(pile, end, end)
       renderer.clearDepth()
@@ -228,7 +266,7 @@ async function start() {
     }
   }
   requestAnimationFrame(frame)
-  if (import.meta.env.DEV) window.__site = { renderer, opening, closer, pile, film, icons, get level() { return level } }
+  if (import.meta.env.DEV) window.__site = { renderer, opening, closer, pile, film, icons, redLine, get level() { return level } }
 }
 
 // The arrows at the bottom: gone while you scroll, back when you stop, and gone for good at the end of the page
@@ -283,26 +321,31 @@ function setUpScroll(opening, film, icons) {
   const pull = 24 / (APART - START)
   const away = (t) => t * t * (3 - 2 * t) + pull * t * t * (t - 1)
   const brake = (t) => (t - t * t / 4) / 0.75 // ends at half the speed
+  // From the pause until the icons are together, everything takes this much of the scrolling that the
+  // numbers below say. Smaller is faster. #finale in style.css is as tall as all of it together.
+  const PACE = 0.5
+  const at = (step) => START_TIME + (step - START_TIME) * PACE
+  const long = (steps) => steps * PACE
   const show = { opacity: 1, duration: 12, ease: 'power1.inOut' }
-  const hide = { opacity: 0, duration: 12, ease: 'power1.inOut' }
+  const hide = { opacity: 0, duration: long(12), ease: 'power1.inOut' }
   gsap
     .timeline({ scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } })
     .to(pose, { frame: START, duration: INTRO, ease: 'none' }, 0)
     // The red light only comes on once this part fills the window; before that you would see its edge
     .to('#finale', { '--glow': 0.3, duration: START_TIME - 26, ease: 'none' }, 26)
-    .to(pose, { frame: APART, duration: 24, ease: away }, START_TIME)
-    .to(pose, { frame: SLOW, duration: SLOW - APART, ease: 'none' }, APART_TIME)
-    .to(pose, { frame: SEAM, duration: slowing, ease: brake }, SLOW_TIME)
+    .to(pose, { frame: APART, duration: long(24), ease: away }, START_TIME)
+    .to(pose, { frame: SLOW, duration: long(SLOW - APART), ease: 'none' }, at(APART_TIME))
+    .to(pose, { frame: SEAM, duration: long(slowing), ease: brake }, at(SLOW_TIME))
     .to('.caption', show, INTRO - 4)
-    .to('.caption', hide, START_TIME + 3)
-    .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, START_TIME)
-    .to('#finale .blackout', { opacity: 1, duration: 1, ease: 'power1.in' }, CUT - 1)
-    .to('#finale .blackout', { opacity: 0, duration: 2.5, ease: 'power1.out' }, CUT)
+    .to('.caption', hide, at(START_TIME + 3))
+    .to('#finale', { '--glow': 1, duration: long(60), ease: 'sine.inOut' }, START_TIME)
+    .to('#finale .blackout', { opacity: 1, duration: long(1), ease: 'power1.in' }, at(CUT - 1))
+    .to('#finale .blackout', { opacity: 0, duration: long(2.5), ease: 'power1.out' }, at(CUT))
     // The camera flies on between the loose parts of the icons, glides out while everything comes
     // together, and then they wait for the mouse
-    .to(icons, { progress: 1, duration: 93, ease: 'none' }, CUT)
+    .to(icons, { progress: 1, duration: long(93), ease: 'none' }, at(CUT))
     // While they come together, the red light dims to what it was among the products
-    .to('#finale', { '--glow': 0.3, duration: 44, ease: 'sine.inOut' }, CUT + 47)
+    .to('#finale', { '--glow': 0.3, duration: long(44), ease: 'sine.inOut' }, at(CUT + 47))
     .to({}, { duration: 36 })
 }
 

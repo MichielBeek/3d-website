@@ -43,6 +43,8 @@ h1, h2, .caption {
 #hero, #pile { color: var(--cream); }
 #pile { overflow: clip; }
 #pile .content { padding: 2vh var(--gutter) 4vh; }
+/* Wide windows need room under the sentence for the swing of the red line */
+@media (min-aspect-ratio: 6/5) { #pile .content { padding-bottom: 12vh; } }
 h2, .caption { font-size: var(--head); line-height: 0.95; }
 .stage { height: 100vh; height: 100svh; background: radial-gradient(closest-side, rgb(120 0 0 / 0.55), rgb(55 0 0 / 0.35) 55%, transparent); }
 
@@ -53,7 +55,7 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
 /* The height decides how much scrolling the film and the icons take: 2.46vh for every step of the timeline in main.js */
 /* The film starts one screen early, so it can begin while you fly through the logo. At the bottom
    it darkens to black, to join the end without a line. */
-#finale { --glow: 0; height: 816vh; margin-top: -100vh; background: linear-gradient(transparent calc(100% - 80vh), #000 calc(100% - 4vh)), radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent) fixed; }
+#finale { --glow: 0; height: 525vh; margin-top: -100vh; background: linear-gradient(transparent calc(100% - 80vh), #000 calc(100% - 4vh)), radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent) fixed; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
@@ -62,14 +64,18 @@ h2, .caption { font-size: var(--head); line-height: 0.95; }
   color: var(--cream);
   opacity: 0;
 }
-/* White headline with a big red line below it */
-.caption .sub {
-  margin-top: 4vh;
-  font: 500 clamp(2rem, min(7.5vw, 13vh), 8rem) / 1.05 'Instrument Sans Variable', sans-serif;
-  letter-spacing: -0.02em;
-  color: #f00;
-}
 .caption { pointer-events: none; }
+/* The headline above the icons, as big as its longest word allows */
+.heading {
+  position: absolute;
+  top: 1.8vh;
+  left: var(--gutter);
+  width: min-content;
+  font: 600 min(8.5vw, 16.5vh) / 0.95 var(--display);
+  letter-spacing: -0.03em;
+  color: var(--cream);
+  pointer-events: none;
+}
 
 /* The icons after the film */
 .blackout { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
@@ -121,7 +127,7 @@ html:not(.still) .name { display: none; }
 .tip {
   --cut: 18px;
   width: min(24rem, calc(100vw - 32px));
-  padding: 1rem 1.4rem 0.7rem;
+  padding: 0.7rem 1.4rem 1rem;
   text-align: center;
   color: #fff;
   /* Red outline with a cut corner: a red shape, with a dark one on top */
@@ -144,20 +150,30 @@ html:not(.still) .name { display: none; }
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.tip strong { display: block; width: max-content; margin: 0.6rem auto 0; }
+.tip strong { display: block; width: max-content; margin: 0 auto 0.6rem; }
 .label { position: absolute; top: 0; left: 0; color: #ff8080; cursor: pointer; touch-action: manipulation; animation: appear 0.4s ease both; text-shadow: 0 0 8px #000; }
 .hud.products { --label: clamp(0.85rem, min(1.25vw, 2.4vh), 1.4rem); }
 .hud.symbols { --label: clamp(1.15rem, 1.9vw, 1.8rem); }
 @keyframes appear { from { opacity: 0; } }
-.tip p { font-size: 0.95rem; line-height: 1.45; color: #e8d6d6; }
+.tip p { display: grid; font-size: 0.95rem; line-height: 1.45; color: #e8d6d6; }
+.tip p span { grid-area: 1 / 1; visibility: hidden; }
+.open .tip p span.now { visibility: visible; }
 @keyframes tip-open { from { opacity: 0; } }
 
 .caption.left { left: var(--gutter); }
+
+/* The unseen button on the end of the red line. When it's loose, a ring pulses around it. */
+.plug { position: fixed; z-index: 4; top: -32px; left: -32px; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.plug[hidden] { display: none; }
+.plug.held { cursor: grabbing; }
+.plug.loose::after { content: ''; position: absolute; inset: 14px; border: 2px solid #ff4040; border-radius: 50%; animation: beckon 1.4s ease-out infinite; }
+.plug:focus-visible { outline: 2px solid #fff; }
+@keyframes beckon { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .caption.right { right: var(--gutter); }
 
 @media (max-width: 700px) {
   .caption { right: var(--gutter); left: var(--gutter); }
-  .caption .sub { font-size: 10vw; white-space: nowrap; }
+  .heading { font-size: 8.8vw; }
   /* Five machines side by side leave no room, so their names stand upright */
   .hud.products .label { writing-mode: vertical-rl; rotate: 180deg; }
 }
@@ -203,6 +219,8 @@ html:not(.still) .name { display: none; }
 .still #finale { margin-top: 0; --glow: 0.3; }
 .no-webgl #icons .pin { position: relative; height: auto; padding: var(--gutter); display: grid; gap: 1rem; }
 .no-webgl .name { position: static; }
+.still .heading { top: var(--gutter); }
+.no-webgl .heading { position: static; }
 .still #hero { height: auto; }
 .still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 78vh var(--gutter) var(--gutter); display: grid; align-content: start; gap: 2rem; }
 .still .caption { position: static; opacity: 1; width: auto; }

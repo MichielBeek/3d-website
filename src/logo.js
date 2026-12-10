@@ -245,6 +245,18 @@ export function createLogo(gltf, environment, pin, calm) {
     pointer,
     shape,
     dive: 0, // from 0 (looking at the logo) to 1 (flown through the diamond)
+    charge: 0, // extra glow, from the red line that plugs in at the end
+    // Where the ring is on a screen of w by h pixels: its middle and its size
+    ring(w, h) {
+      // Also right before the first picture, when the camera isn't in its place yet
+      if (!this.dive) camera.position.set(0, 0, home)
+      camera.updateMatrixWorld()
+      emblem.updateWorldMatrix(true, false)
+      p.setFromMatrixPosition(emblem.matrixWorld)
+      const far = camera.position.distanceTo(p)
+      p.project(camera)
+      return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h, r: ((1.06 * EMBLEM) / (far * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) * (h / 2) }
+    },
     setShadows(on) {
       showShadows(key, on)
     },
@@ -343,7 +355,7 @@ export function createLogo(gltf, environment, pin, calm) {
         b.wantRot.set(-b.out.y * tilt * front, b.out.x * tilt * front, 0).addScaledVector(b.tumble, blow * 0.5)
         if (calm) place(b)
         move(b, dt)
-        const heat = Math.min(1.4, out * 1.7 + push * 0.4 + burst * 0.9 + apart * 0.5)
+        const heat = Math.min(1.4, out * 1.7 + push * 0.4 + burst * 0.9 + apart * 0.5 + this.charge * 0.7)
         b.heat += (heat - b.heat) * (calm ? 1 : 1 - Math.exp(-10 * dt))
         b.mesh.material.heat.value = b.heat
         total += b.heat

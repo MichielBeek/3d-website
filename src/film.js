@@ -151,7 +151,21 @@ export function createFilm(gltf, environment, calm) {
     const holder = new THREE.Group()
     holder.add(...root.children)
     root.add(holder)
-    return { root, holder, box, amount: 0, pressed: 0 }
+    // For a click: every part gets a shell of its own, so it can jump outward without disturbing the film
+    const centre = box.getCenter(new THREE.Vector3())
+    const size = box.getSize(new THREE.Vector3()).length()
+    const shells = [...holder.children].map((part) => {
+      const shell = new THREE.Group()
+      holder.add(shell)
+      shell.add(part)
+      shell.updateWorldMatrix(true, false) // or the part is measured as if its machine stood in the middle
+      const whole = new THREE.Box3().setFromObject(part)
+      if (whole.isEmpty()) return { shell, out: new THREE.Vector3() }
+      const out = root.worldToLocal(whole.getCenter(new THREE.Vector3())).sub(centre)
+      out.addScaledVector(out.clone().normalize(), size * 0.07).multiplyScalar(0.55)
+      return { shell, out }
+    })
+    return { root, holder, box, shells, amount: 0, pressed: 0, burst: 0 }
   })
   const corner = new THREE.Vector3()
   const toScreen = new THREE.Matrix4()
@@ -165,11 +179,13 @@ export function createFilm(gltf, environment, calm) {
     const row = calm ? 0 : 1 - smooth(f, START + 3, 95)
     camera.aspect = W / H
     const closer = 1 - (camera.aspect < 0.8 ? 0.7 : 0.45) * smooth(f, SEAM - 3, SEAM) // so the panel really fills the screen
-    const small = camera.aspect < 0.8 ? 1 : 1 + row * 0.45 // makes room for the title above
+    // Low, wide windows have less room under the title, so there the row is smaller and lower
+    const flat = THREE.MathUtils.clamp((camera.aspect - 1.8) / 0.8, 0, 1)
+    const small = camera.aspect < 0.8 ? 1 : 1 + row * (0.05 + flat * 0.27)
     const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect) * closer * small
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
     // While the whole row stands still it sits lower, which leaves the top for the big title
-    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.25 : 0.315) * row, W, H)
+    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.25 : 0.245 + flat * 0.04) * row, W, H)
   }
 
   return {
@@ -212,9 +228,12 @@ export function createFilm(gltf, environment, calm) {
       idle += ((this.ready ? 1 : 0) - idle) * (1 - Math.exp(-5 * dt))
       machines.forEach((m, i) => {
         m.amount += ((this.hover === i ? 1 : 0) - m.amount) * ease
-        m.pressed *= Math.exp(-7 * dt)
+        m.pressed *= Math.exp(-5 * dt)
+        // A click makes the parts jump apart for a moment, like the icons do
+        m.burst += (m.pressed - m.burst) * (1 - Math.exp(-18 * dt))
+        for (const { shell, out } of m.shells) shell.position.copy(out).multiplyScalar(m.burst)
         const a = m.amount
-        m.holder.scale.setScalar(1 + a * 0.1 - m.pressed * 0.07)
+        m.holder.scale.setScalar(1 + a * 0.1)
         m.holder.rotation.y = a * (Math.sin(time * 1.6) * 0.12 + this.mouse * 0.1)
         m.holder.position.set(0, idle * Math.sin(time * 1.5 + i * 1.3) * 0.02, a * 0.15)
       })
