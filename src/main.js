@@ -6,6 +6,7 @@ import { createRibbon } from './ribbon.js'
 import { createFilm, START } from './film.js'
 import { createHud } from './hud.js'
 import { prepareMachines } from './machines.js'
+import { createLogo } from './logo.js'
 import { createPile } from './pile.js'
 import { createStudio } from './studio.js'
 
@@ -41,11 +42,10 @@ async function start() {
 
   const loader = new GLTFLoader()
   const load = (name) => loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)
-  const [models, movie] = await Promise.all([load('machines'), load('film')])
+  const [models, movie, sign] = await Promise.all([load('machines'), load('film'), load('logo')])
   const kinds = prepareMachines(models)
   const studio = createStudio(renderer)
-  const opening = createPile(kinds, studio, { calm, seed: 5 })
-  opening.look.on = true
+  const opening = createLogo(sign, studio, el.heroPin, calm)
   const pile = createPile(kinds, studio, { calm, seed: 11 })
   const film = createFilm(movie, studio, calm)
   const hud = createHud(el.pin, film, calm)
@@ -175,14 +175,13 @@ function setUpScroll(opening, ribbon, film) {
     scrollTrigger: { trigger: el.ribbon, start: 'top 75%', end: 'bottom 75%', scrub: 0.5 },
   })
 
-  // The opening: scrolling flies the camera into the pile
+  // The opening: scrolling flies the camera through the logo
   gsap
     .timeline({
       defaults: { ease: 'none' },
       scrollTrigger: { trigger: el.hero, start: 'top top', end: 'bottom bottom', scrub: 0.6 },
     })
     .to(opening, { dive: 1, duration: 1 }, 0)
-    .to('#hero .content', { opacity: 0, duration: 0.2 }, 0.08)
     .to('#hero', { '--glow': 0, duration: 0.3 }, 0.7)
 
   // The film: scrolling moves the playhead back and forth.
@@ -207,16 +206,25 @@ function setUpScroll(opening, ribbon, film) {
 
 function setUpPointer(pile, opening, film) {
   const p = pile.pointer
+  // The same spot, measured inside the opening screen: -1 to 1
+  const place = (x, y) => {
+    const r = el.heroPin.getBoundingClientRect()
+    return { x: ((x - r.left) / r.width) * 2 - 1, y: 1 - ((y - r.top) / r.height) * 2, active: y > r.top && y < r.bottom }
+  }
+  el.heroPin.addEventListener('click', (e) => {
+    const { x, y } = place(e.clientX, e.clientY)
+    opening.click(x, y)
+  })
   const move = (x, y) => {
-    opening.look.x = film.mouse = (x / innerWidth) * 2 - 1
-    opening.look.y = 1 - (y / innerHeight) * 2
+    film.mouse = (x / innerWidth) * 2 - 1
+    Object.assign(opening.pointer, place(x, y))
     const r = el.pile.getBoundingClientRect()
     if (!p.active) p.fresh = true
     p.x = ((x - r.left) / r.width) * 2 - 1
     p.y = 1 - ((y - r.top) / r.height) * 2
     p.active = y > r.top && y < r.bottom
   }
-  const stop = () => { p.active = false }
+  const stop = () => { p.active = opening.pointer.active = false }
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') move(e.clientX, e.clientY) }, { passive: true })
   root.addEventListener('pointerleave', stop)
   const touch = (e) => move(e.touches[0].clientX, e.touches[0].clientY)

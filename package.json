@@ -8,7 +8,8 @@
     "build": "vite build --base=./",
     "preview": "vite preview --port 4173 --strictPort",
     "models": "node blender/export.mjs",
-    "machines": "node blender/export.mjs rebuild"
+    "machines": "node blender/export.mjs rebuild",
+    "logo": "node blender/export.mjs logo"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",

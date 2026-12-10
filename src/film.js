@@ -13,7 +13,7 @@ const smooth = (x, a, b) => {
 }
 
 // A soft round red glow, drawn on a tiny canvas
-function glowTexture() {
+export function glowTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
   const g = c.getContext('2d')
