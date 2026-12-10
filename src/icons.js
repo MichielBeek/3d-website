@@ -281,7 +281,7 @@ export function createIcons(gltf, environment, calm) {
         icon.holder.position.set(0, done * Math.sin(time * 1.3 + i * 1.3) * 0.04, a * 0.3)
         icon.holder.scale.setScalar(1 + a * 0.08 + icon.flash * 0.04)
         for (const s of icon.spots) s.material.opacity = 0.7 + Math.sin(time * 2.2 + i) * 0.25
-        icon.halo.material.opacity = 0.25 + 0.45 * done + icon.flash * 0.6 + a * 0.25
+        icon.halo.material.opacity = 0.25 + icon.flash * 0.5 + a * 0.35
         if (icon.glow) icon.glow.emissiveIntensity = 0.6 + 1.2 * done + Math.sin(time * 2.2 + i) * 0.6 * done + icon.flash * 5 + a * 1.2
       })
       fly(this.progress)

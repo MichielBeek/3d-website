@@ -140,6 +140,16 @@ export function createLogo(gltf, environment, pin, calm) {
     }
   }
 
+  // The room the logo takes: a circle around the emblem and a box around the words
+  logo.updateMatrixWorld(true)
+  const around = new THREE.Box3().setFromObject(words)
+  const shape = {
+    circle: { x: 0, y: MIDDLE + LIFT, r: 1.06 * EMBLEM * 1.1 },
+    box: { x: (around.min.x + around.max.x) / 2, y: (around.min.y + around.max.y) / 2, hx: (around.max.x - around.min.x) / 2, hy: (around.max.y - around.min.y) / 2 },
+    width: around.max.x - around.min.x,
+    height: MIDDLE + LIFT + 1.06 * EMBLEM - around.min.y,
+  }
+
   // ---- Glow and sparks ----
   const texture = glowTexture()
   const add = { map: texture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }
@@ -233,6 +243,7 @@ export function createLogo(gltf, environment, pin, calm) {
     scene,
     camera,
     pointer,
+    shape,
     dive: 0, // from 0 (looking at the logo) to 1 (flown through the diamond)
     setShadows(on) {
       showShadows(key, on)
@@ -245,6 +256,7 @@ export function createLogo(gltf, environment, pin, calm) {
         hit = time
         waveAt = time
         waveFrom.copy(halo.position)
+        return true
       } else if (overLetter >= 0) {
         // The whole word is thrown up from where you click, most of all the letter itself
         letters[overLetter].turned += Math.PI * 4
@@ -383,6 +395,12 @@ export function createLogo(gltf, environment, pin, calm) {
       wave.scale.setScalar(1 + (1 - (1 - w) ** 3) * 5)
       wave.material.opacity = (1 - w) * 0.7
       sparks.position.y = (time * 0.07) % 1
+    },
+    // For the end of the page: the camera at a set distance, in step with the machines around it
+    frame(w, h, distance) {
+      camera.aspect = w / h
+      home = distance
+      camera.updateProjectionMatrix()
     },
     resize(w, h) {
       camera.aspect = w / h

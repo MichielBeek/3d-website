@@ -2,10 +2,10 @@
 import * as THREE from 'three'
 import { createShape } from './physics.js'
 
-const SCALE = 1.5 // one metre in real life is this big in the scene; the same for every machine
+const SCALE = 0.85 // one metre in real life is this big in the scene; the same for every machine
 
-// Which machines lie in the pile
-const PILE = ['QAHV', 'ERST', 'EHSE', 'VL', 'MSZ', 'ERST', 'EHSE', 'VL', 'MSZ', 'QAHV', 'ERST', 'EHSE', 'VL', 'MSZ', 'MSZ', 'EHSE', 'VL', 'MSZ']
+// Which machines circle the logo, in this order
+const PILE = ['QAHV', 'MSZ', 'ERST', 'VL', 'EHSE', 'MSZ', 'QAHV', 'VL', 'ERST', 'MSZ', 'EHSE', 'VL']
 
 // Reads the models
 export function prepareMachines(gltf) {

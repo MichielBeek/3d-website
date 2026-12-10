@@ -45,7 +45,8 @@ export function createShape(boxes) {
   return { boxes, points: surfacePoints(boxes), reach, mass, inertia: mass * reach * reach * 0.4 }
 }
 
-export function createPhysics(bodies) {
+// "pull" is how strongly they return to the middle; the end of the page steers them itself
+export function createPhysics(bodies, pull = PULL) {
   const N = bodies.length
   const E = bodies.map(() => new Float32Array(9))
   const contacts = Array.from({ length: MAX_CONTACTS }, () => ({ a: 0, b: 0, nx: 0, ny: 0, nz: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, depth: 0, w: 0, sum: 0 }))
@@ -116,7 +117,7 @@ export function createPhysics(bodies) {
         const A = bodies[i]
         // The pull eases off near the middle, so nothing keeps grinding there
         const d = A.pos.length()
-        A.vel.addScaledVector(A.pos, (-PULL * dt) / Math.max(1, d * 0.5))
+        A.vel.addScaledVector(A.pos, (-pull * dt) / Math.max(1, d * 0.5))
         A.vel.multiplyScalar(slow).clampLength(0, 7)
         A.spin.multiplyScalar(slowSpin).clampLength(0, 3)
         q.copy(A.rot)

@@ -5,7 +5,7 @@
   --ink: #000;
   --cream: #fff;
   --mint: #fff;
-  --deep: #000;
+  --head: clamp(2.7rem, min(12vw, 21vh), 13rem); /* the size of every big title */
   --gutter: clamp(1.25rem, 4.5vw, 5rem);
   --display: 'Unbounded Variable', sans-serif;
 }
@@ -38,48 +38,27 @@ h1, h2, .caption {
   text-wrap: balance;
 }
 
-/* The pile at the end; the opening screen borrows its colours */
-.pile { height: 100vh; height: 100svh; --glow: 1; background: radial-gradient(60vmax 50vmax at 64% 50%, rgb(150 0 0 / calc(var(--glow) * 0.75)), rgb(60 0 0 / calc(var(--glow) * 0.5)) 45%, transparent) var(--ink); color: var(--cream); overflow: clip; }
-.pile .content {
-  height: 100%;
-  padding: var(--gutter);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 1rem;
-  pointer-events: none;
-}
-.pile h2 { font-size: clamp(2.4rem, 6vw, 6.25rem); max-width: 9ch; }
-.pile p { max-width: 30ch; }
-
-#ribbon { height: 270vh; background: var(--mint); }
-#ribbon .content {
-  height: 100%;
-  padding: var(--gutter);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.6rem;
-}
-h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
-#ribbon h2 { max-width: none; font-size: clamp(1.9rem, 4.4vw, 4.5rem); }
-#ribbon .kanji { font: 600 clamp(2.6rem, 5vw, 5rem) / 1.1 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif JP', 'Yu Gothic', serif; letter-spacing: 0.08em; color: #d00000; }
-/* The title comes a moment after the brush has started, the two characters when it finishes */
-#ribbon h2, #ribbon .kanji { opacity: 0; transition: opacity 0.9s ease; }
-#ribbon .shown, .still #ribbon h2, .still #ribbon .kanji { opacity: 1; }
+/* The end: first the big sentence, then a whole screen for the logo and the machines.
+   The glow fades out before every edge, so there is never a line between two parts. */
+#hero, #pile { color: var(--cream); }
+#pile { overflow: clip; }
+#pile .content { padding: 2vh var(--gutter) 4vh; }
+h2, .caption { font-size: var(--head); line-height: 0.95; }
+.stage { height: 100vh; height: 100svh; background: radial-gradient(closest-side, rgb(120 0 0 / 0.55), rgb(55 0 0 / 0.35) 55%, transparent); }
 
 /* The glow stays still behind the 3D while these two sections scroll */
-#hero, #finale { background-attachment: fixed; }
-#hero { height: 250vh; background-image: radial-gradient(60vmax 45vmax at 50% 42%, rgb(130 0 0 / calc(var(--glow) * 0.6)), rgb(50 0 0 / calc(var(--glow) * 0.45)) 45%, transparent); }
+#hero { background-attachment: fixed; }
+#hero { --glow: 1; overflow: clip; height: 200vh; background-image: radial-gradient(60vmax 45vmax at 50% 42%, rgb(130 0 0 / calc(var(--glow) * 0.6)), rgb(50 0 0 / calc(var(--glow) * 0.45)) 45%, transparent); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The height decides how much scrolling the film and the icons take: 2.46vh for every step of the timeline in main.js */
-#finale { --glow: 0.3; height: 864vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
+/* The film starts one screen early, so it can begin while you fly through the logo. At the bottom
+   it darkens to black, to join the end without a line. */
+#finale { --glow: 0; height: 816vh; margin-top: -100vh; background: linear-gradient(transparent calc(100% - 80vh), #000 calc(100% - 4vh)), radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent) fixed; }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
-  bottom: var(--gutter);
-  max-width: 11ch;
-  font-size: clamp(1.8rem, 4vw, 4rem);
+  top: 3.5vh;
+  width: min-content;
   color: var(--cream);
   opacity: 0;
 }
@@ -172,7 +151,7 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 .caption.right { right: var(--gutter); }
 
 @media (max-width: 700px) {
-  .caption { max-width: 14ch; right: var(--gutter); left: var(--gutter); }
+  .caption { right: var(--gutter); left: var(--gutter); }
 }
 
 /* The arrows that say: there is more below */
@@ -209,22 +188,17 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 /* On a phone the titles fill the width, so the arrows move to the corner */
 @media (max-width: 700px) {
   #scroll-cue { left: auto; right: 0; bottom: 0.6rem; width: 6rem; font-size: 0.95rem; }
-  #ribbon .content { padding-bottom: 2.6rem; }
 }
 
-footer { position: relative; z-index: 1; padding: 1.25rem var(--gutter); background: var(--ink); font-size: 0.8rem; color: #8f8686; }
-footer a { color: inherit; }
-
 /* No 3D, or the visitor asked for less motion: show everything as a plain page */
-.still #ribbon { height: auto; }
-.no-webgl #ribbon .kanji { font-size: 30vmin; line-height: 1.2; }
 .still #finale, .still #icons { height: auto; }
+.still #finale { margin-top: 0; --glow: 0.3; }
 .no-webgl #icons .pin { position: relative; height: auto; padding: var(--gutter); display: grid; gap: 1rem; }
 .no-webgl .name { position: static; }
 .still #hero { height: auto; }
 .still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 78vh var(--gutter) var(--gutter); display: grid; align-content: start; gap: 2rem; }
-.still .caption { position: static; opacity: 1; max-width: 24ch; font-size: clamp(1.4rem, 2.4vw, 2.2rem); }
+.still .caption { position: static; opacity: 1; width: auto; }
 .no-webgl #stage, .no-webgl .hud { display: none; }
-.no-webgl .pile { background: var(--ink) url('/pile.webp') right center / auto min(90vh, 100vw) no-repeat; }
+.no-webgl .stage { background: var(--ink) url('/pile.webp') right center / auto min(90vh, 100vw) no-repeat; }
 .no-webgl #hero { background: var(--ink) url('/logo.svg') center / min(70vw, 60rem) auto no-repeat; }
 .no-webgl #finale .pin { padding-top: var(--gutter); min-height: 0; }
