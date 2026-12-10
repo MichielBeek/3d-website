@@ -74,7 +74,7 @@ const NOISE = /* glsl */ `
   }
 `
 
-// White paper with soft shadows and fine lines, like raked sand in a Zen garden
+// White paper with soft shadows
 const PAPER = {
   vertexShader: `
     ${SLOPE}
@@ -90,11 +90,6 @@ const PAPER = {
       vec3 n = slopeNormal(vPlace);
       float light = dot(n, normalize(vec3(0.75, 0.75, -0.2)));
       float shade = clamp((0.9 - light) * 0.85, 0.0, 0.3);
-      // The raked lines, dimmed where they get too close together to draw
-      float line = vPlace.y / 0.13;
-      float px = fwidth(line);
-      float groove = 1.0 - smoothstep(0.05, 0.05 + px * 1.5, abs(fract(line) - 0.5));
-      shade += groove * 0.16 * (1.0 - smoothstep(0.15, 0.5, px));
       shade += ring(vPlace) * 0.1;
       // Fades into the white page
       float fade = 1.0 - smoothstep(1.1, 3.4, length(vPlace * vec2(0.85, 0.95)));
@@ -200,10 +195,11 @@ const DROPS = {
     attribute vec3 aDrop; // x: when it leaves the brush, y: its size, z: how high it flies
     varying float vAge;
     void main() {
-      float age = clamp((uTip - aDrop.x) / 0.55, 0.0, 1.0);
+      float age = clamp((uTip - aDrop.x) / 0.2, 0.0, 1.0);
       vAge = age;
       vec2 p = mix(position.xz, aLand, 1.0 - (1.0 - age) * (1.0 - age));
-      float up = aDrop.z * 4.0 * age * (1.0 - age) + ring(p) * 0.35;
+      // It starts at the height of the curling paint, and falls from there
+      float up = 0.17 * (1.0 - age) * (1.0 - age) + aDrop.z * 4.0 * age * (1.0 - age) + ring(p) * 0.35;
       gl_Position = projectionMatrix * viewMatrix * vec4(p.x, slope(p) + 0.012 + up, p.y, 1.0);
       gl_PointSize = age <= 0.0 ? 0.0 : aDrop.y * uPixels / gl_Position.w;
       if (age <= 0.0) gl_Position = vec4(9.0, 9.0, 9.0, 1.0);
@@ -291,14 +287,18 @@ export function createRibbon(calm) {
             const q = base + i * 2
             data.index.push(q, q + 1, q + 2, q + 1, q + 3, q + 2)
           }
-          // Drops: a few where the brush lands, a burst where it leaves the paper
-          const count = i === 2 ? 2 : i === STEPS ? 6 : i % 20 === 0 ? 1 : 0
+          // Drops: they leave the wet edge of the paint at this very spot, and land close beside the stroke
+          const last = i === STEPS
+          const count = last ? 4 : i % 7 === 3 ? 1 : 0
           for (let n = 0; n < count; n++) {
-            const reach = 0.05 + random() ** 2 * (i === STEPS ? 0.42 : 0.22)
-            const angle = Math.atan2(dirs[i].y, dirs[i].x) + (random() - 0.5) * (i === STEPS ? 1.6 : 5)
-            splash.position.push(p.x, 0, p.y * STRETCH)
-            splash.land.push(p.x + Math.cos(angle) * reach, (p.y + Math.sin(angle) * reach) * STRETCH)
-            splash.drop.push(route + gone + 0.02 + random() * 0.05, 0.007 + random() ** 4 * 0.026, 0.06 + random() * 0.22)
+            const side = random() < 0.5 ? -1 : 1
+            const from = side * r * random() * 0.9
+            const out = side * (r + 0.006 + random() ** 2 * 0.06) * (last ? random() : 1)
+            const ahead = 0.01 + random() * (last ? 0.1 : 0.04)
+            splash.position.push(p.x + sx * from, 0, (p.y + sy * from) * STRETCH)
+            splash.land.push(p.x + sx * out + dirs[i].x * ahead, (p.y + sy * out + dirs[i].y * ahead) * STRETCH)
+            // The paint shows up a little after the tip passes, see "end" in the shader
+            splash.drop.push(route + gone + RADIUS * 1.3, 0.003 + random() ** 4 * 0.01, 0.02 + random() * 0.07)
           }
         })
         route += length
