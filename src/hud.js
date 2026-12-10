@@ -1,17 +1,16 @@
-// The HUD: an invisible button over every machine, and a tooltip for the one you point at.
-// It only works while the machines stand still.
-import { PRODUCTS } from './products.js'
+// The HUD: an invisible button over every machine or icon, and a tooltip for the one you point at.
+// It only works while they stand still. "view" is the film or the icons, "items" their names and texts.
 
 const SIGNS = '/\\|<>+=#%01'
 
-export function createHud(pin, film, calm) {
+export function createHud(pin, view, items, calm) {
   const hud = document.createElement('div')
   hud.className = 'hud'
   hud.lang = 'nl'
   hud.hidden = true
   const tip = document.createElement('div')
   tip.className = 'tip'
-  tip.id = 'tip'
+  tip.id = `tip-${pin.parentElement.id}`
   tip.role = 'tooltip'
   const title = tip.appendChild(document.createElement('strong'))
   const text = tip.appendChild(document.createElement('p'))
@@ -23,7 +22,7 @@ export function createHud(pin, film, calm) {
   let shown = -1
   let timer
 
-  const buttons = PRODUCTS.map(({ name }, i) => {
+  const buttons = items.map(({ name }, i) => {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'hotspot'
@@ -33,7 +32,7 @@ export function createHud(pin, film, calm) {
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) focus = i })
     b.addEventListener('blur', () => { if (focus === i) focus = -1 })
     b.addEventListener('click', (e) => {
-      film.press(i)
+      view.press(i)
       if (e.pointerType === 'touch') focus = i
     })
     return b
@@ -67,32 +66,32 @@ export function createHud(pin, film, calm) {
     hud.classList.toggle('open', i >= 0)
     if (i < 0) return
     buttons[i].classList.add('on')
-    buttons[i].setAttribute('aria-describedby', 'tip')
-    text.textContent = PRODUCTS[i].text
+    buttons[i].setAttribute('aria-describedby', tip.id)
+    text.textContent = items[i].text
     // Measure with the full name, so the box doesn't change size while it's being decoded
     tip.style.width = ''
-    title.textContent = PRODUCTS[i].name
+    title.textContent = items[i].name
     tip.style.width = `${Math.ceil(tip.offsetWidth)}px`
-    decode(PRODUCTS[i].name)
+    decode(items[i].name)
     // Restart the opening animation
     for (const a of tip.getAnimations()) { a.cancel(); a.play() }
   }
 
   return {
     update(w, h) {
-      if (!film.ready) {
+      if (!view.ready) {
         over = focus = -1
         show(-1)
-        film.hover = -1
+        view.hover = -1
         hud.hidden = true
         return
       }
       hud.hidden = false
       const i = over >= 0 ? over : focus
       show(i)
-      film.hover = i
+      view.hover = i
       buttons.forEach((b, k) => {
-        const r = film.rect(k, w, h)
+        const r = view.rect(k, w, h)
         b.style.transform = `translate(${r.x}px, ${r.y}px)`
         b.style.width = `${r.w}px`
         b.style.height = `${r.h}px`

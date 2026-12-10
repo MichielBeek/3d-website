@@ -8,3 +8,10 @@ export const PRODUCTS = [
   { machine: 'ERST', name: 'Boilers', text: TEXT },
   { machine: 'VL', name: 'Ventilatie', text: TEXT },
 ]
+
+// The three icons after the blackout. The texts are placeholders.
+export const ICONS = [
+  { icon: 'Book', name: 'Kennisbank', text: 'Voorbeeldtekst. Handleidingen, uitleg en antwoorden op veelgestelde vragen.' },
+  { icon: 'Tool', name: 'Service', text: 'Voorbeeldtekst. Hulp bij onderhoud, storingen en onderdelen.' },
+  { icon: 'Headset', name: 'Contact', text: 'Voorbeeldtekst. Bel of mail ons, we helpen je graag verder.' },
+]

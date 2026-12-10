@@ -10,6 +10,7 @@
     "models": "node blender/export.mjs",
     "machines": "node blender/export.mjs rebuild",
     "logo": "node blender/export.mjs logo",
+    "icons": "node blender/export.mjs icons",
     "decals": "node blender/export.mjs decals"
   },
   "dependencies": {

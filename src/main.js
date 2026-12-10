@@ -3,10 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createRibbon } from './ribbon.js'
-import { createFilm, START } from './film.js'
+import { BLACKOUT, createFilm, START } from './film.js'
+import { createIcons } from './icons.js'
 import { createHud } from './hud.js'
 import { prepareMachines } from './machines.js'
 import { createLogo } from './logo.js'
+import { ICONS, PRODUCTS } from './products.js'
 import { createPile } from './pile.js'
 import { createStudio } from './studio.js'
 
@@ -20,6 +22,9 @@ const el = {
   finale: document.querySelector('#finale'),
   pin: document.querySelector('#finale .pin'),
   brush: document.querySelector('#ribbon .pin'),
+  icons: document.querySelector('#icons'),
+  iconsPin: document.querySelector('#icons .pin'),
+  names: document.querySelectorAll('#icons .name'),
   heroPin: document.querySelector('#hero .pin'),
   pile: document.querySelector('#pile'),
 }
@@ -31,7 +36,7 @@ start().catch((error) => {
   console.warn('Showing the page without 3D:', error)
   root.classList.add('still', 'no-webgl')
   ScrollTrigger.getAll().forEach((t) => t.kill())
-  gsap.set('.caption, #finale', { clearProps: 'all' })
+  gsap.set('.caption, #finale, .blackout', { clearProps: 'all' })
 })
 
 async function start() {
@@ -44,18 +49,20 @@ async function start() {
 
   const loader = new GLTFLoader()
   const load = (name) => loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)
-  const [models, movie, sign] = await Promise.all([load('machines'), load('film'), load('logo')])
+  const [models, movie, sign, symbols] = await Promise.all([load('machines'), load('film'), load('logo'), load('icons')])
   const kinds = prepareMachines(models)
   const studio = createStudio(renderer)
   const daylight = createStudio(renderer, 0.3)
   const opening = createLogo(sign, studio, el.heroPin, calm)
   const pile = createPile(kinds, daylight, { calm, seed: 11 })
   const film = createFilm(movie, daylight, calm)
-  const hud = createHud(el.pin, film, calm)
+  const hud = createHud(el.pin, film, PRODUCTS, calm)
+  const icons = createIcons(symbols, daylight, calm)
+  const iconsHud = createHud(el.iconsPin, icons, ICONS, calm)
   const ribbon = createRibbon(calm)
 
-  setUpScroll(opening, ribbon, film)
-  setUpPointer(pile, opening, film, ribbon)
+  setUpScroll(opening, ribbon, film, icons)
+  setUpPointer(pile, opening, film, ribbon, icons)
 
   // ---- Sizes ----
   // Sharpness steps. If the page stutters we drop the shadows, then move right.
@@ -75,6 +82,7 @@ async function start() {
     pile.resize(el.pile.clientWidth, el.pile.clientHeight)
     ribbon.resize(el.brush.clientWidth, el.brush.clientHeight, renderer.getPixelRatio())
     film.resize(el.pin.clientWidth, calm ? H : el.pin.clientHeight)
+    icons.resize(el.iconsPin.clientWidth, el.iconsPin.clientHeight)
     dirty = true
   }
   new ResizeObserver(resize).observe(document.body)
@@ -106,7 +114,7 @@ async function start() {
     if (average < 22) return
     if (shadows) {
       shadows = false
-      for (const view of [opening, pile, film]) view.setShadows(false)
+      for (const view of [opening, pile, film, icons]) view.setShadows(false)
     } else if (level < SHARPNESS.length - 1) {
       level++
       resize()
@@ -129,15 +137,17 @@ async function start() {
     const end = el.pile.getBoundingClientRect()
     const seeHero = visible(hero)
     const seeFinale = visible(fin)
+    const ico = el.icons.getBoundingClientRect()
     const seePile = visible(end)
+    const seeIcons = visible(ico)
     const seeRibbon = visible(rib)
     const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress
     // Nothing changed? Then draw nothing, which saves battery
-    if (!dirty && !moved && !seeHero && !seePile && ((!seeFinale && !seeRibbon) || calm)) return
+    if (!dirty && !moved && !seeHero && !seePile && ((!seeFinale && !seeRibbon && !seeIcons) || calm)) return
     dirty = false
     lastScroll = scrollY
     lastProgress = ribbon.progress
-    if (now > warmUp && (seeHero || seeRibbon || seeFinale || seePile)) watchSpeed(ms)
+    if (now > warmUp && (seeHero || seeRibbon || seeFinale || seeIcons || seePile)) watchSpeed(ms)
 
     renderer.setScissor(0, 0, W, H)
     renderer.clear()
@@ -155,13 +165,25 @@ async function start() {
       const pin = el.pin.getBoundingClientRect()
       draw(film, calm ? { top: pin.top, height: H } : pin, fin)
     }
+    if (seeIcons) {
+      icons.update(dt)
+      const w = el.iconsPin.clientWidth
+      const h = el.iconsPin.clientHeight
+      iconsHud.update(w, h)
+      el.names.forEach((name, i) => {
+        const p = icons.foot(i, w, h)
+        name.style.translate = `calc(${p.x}px - 50%) ${p.y}px`
+        name.style.opacity = Math.max(0, icons.built(i) * 5 - 4)
+      })
+      draw(icons, el.iconsPin.getBoundingClientRect(), ico)
+    }
     if (seePile) {
       pile.update(dt)
       draw(pile, end, end)
     }
   }
   requestAnimationFrame(frame)
-  if (import.meta.env.DEV) window.__site = { renderer, opening, pile, ribbon, film, get level() { return level } }
+  if (import.meta.env.DEV) window.__site = { renderer, opening, pile, ribbon, film, icons, get level() { return level } }
 }
 
 // The arrows at the bottom: gone while you scroll, back when you stop, and gone for good at the end of the page
@@ -181,7 +203,7 @@ function setUpScrollCue() {
   cue.addEventListener('click', () => scrollBy({ top: innerHeight, behavior: calm ? 'auto' : 'smooth' }))
 }
 
-function setUpScroll(opening, ribbon, film) {
+function setUpScroll(opening, ribbon, film, icons) {
   const { pose } = film
   if (calm) {
     ribbon.progress = 1
@@ -206,26 +228,31 @@ function setUpScroll(opening, ribbon, film) {
     .to('#hero', { '--glow': 0, duration: 0.3 }, 0.7)
 
   // The film: scrolling moves the playhead back and forth.
-  // The numbers are frames, the same ones as in Blender's timeline. At the start and at the end
-  // the film pauses for a while, so you can point at the machines.
+  // The numbers are frames, the same ones as in Blender's timeline. At the start the film pauses
+  // for a while, so you can point at the machines. At the end the screen goes black.
   const PAUSE = 45
-  const PAUSE_END = 35
-  const [one, two] = document.querySelectorAll('.caption')
+  const STOP = BLACKOUT + PAUSE
   const show = { opacity: 1, duration: 12, ease: 'power1.inOut' }
   const hide = { opacity: 0, duration: 12, ease: 'power1.inOut' }
   gsap
     .timeline({ scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } })
     .to(pose, { frame: START, duration: START, ease: 'none' }, 0)
-    .to(pose, { frame: film.last, duration: film.last - START, ease: 'none' }, START + PAUSE)
-    .to(one, show, 30)
-    .to(one, hide, START + PAUSE + 8)
-    .to(two, show, 262 + PAUSE)
+    .to(pose, { frame: BLACKOUT, duration: BLACKOUT - START, ease: 'none' }, START + PAUSE)
+    .to('.caption', show, 30)
+    .to('.caption', hide, START + PAUSE + 8)
     .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, 50 + PAUSE)
-    .to('#finale', { '--glow': 0.25, duration: 50, ease: 'sine.inOut' }, 250 + PAUSE)
-    .to({}, { duration: PAUSE_END })
+    .to('#finale .blackout', { opacity: 1, duration: 6, ease: 'none' }, STOP - 6)
+    .to({}, { duration: 8 })
+
+  // The icons: they appear out of the dark in parts, come together, and then wait for the mouse
+  gsap
+    .timeline({ scrollTrigger: { trigger: el.icons, start: 'top 20%', end: 'bottom bottom', scrub: 0.5 } })
+    .fromTo('#icons .blackout', { opacity: 1 }, { opacity: 0, duration: 0.12, ease: 'none' }, 0)
+    .to(icons, { progress: 1, duration: 0.7, ease: 'none' }, 0.1)
+    .to({}, { duration: 0.2 })
 }
 
-function setUpPointer(pile, opening, film, ribbon) {
+function setUpPointer(pile, opening, film, ribbon, icons) {
   const p = pile.pointer
   // The same spot, measured inside a part of the page: -1 to 1
   const place = (pin, x, y) => {
@@ -241,7 +268,7 @@ function setUpPointer(pile, opening, film, ribbon) {
     ribbon.click(x, y)
   })
   const move = (x, y) => {
-    film.mouse = (x / innerWidth) * 2 - 1
+    film.mouse = icons.mouse = (x / innerWidth) * 2 - 1
     Object.assign(opening.pointer, place(el.heroPin, x, y))
     Object.assign(ribbon.pointer, place(el.brush, x, y))
     const r = el.pile.getBoundingClientRect()

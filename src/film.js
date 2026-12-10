@@ -1,11 +1,11 @@
-// The film: five machines come apart, the camera flies through them, and they close again.
+// The film: five machines come apart and the camera flies through them, until the blackout.
 // All movement comes from models/film.blend. "pose" is moved by scrolling, see main.js.
 import * as THREE from 'three'
 import { PRODUCTS } from './products.js'
 
 const FPS = 30
 export const START = 47 // at this frame all machines stand still, closed
-const END = 299 // from this frame on they stand still again
+export const BLACKOUT = 204 // at this frame a white panel fills the screen: here the film ends
 
 const smooth = (x, a, b) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -121,7 +121,7 @@ export function createFilm(gltf, environment, calm) {
   // Tall, narrow screens need a wider view, most of all while the whole row stands still
   function fit() {
     const f = pose.frame
-    const row = calm ? 0 : 1 - smooth(f, START + 3, 95) + smooth(f, 255, END)
+    const row = calm ? 0 : 1 - smooth(f, START + 3, 95)
     camera.aspect = W / H
     const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect)
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
@@ -136,7 +136,7 @@ export function createFilm(gltf, environment, calm) {
     hover: -1, // which machine the mouse points at
     mouse: 0, // -1 (left of the screen) to 1 (right)
     get ready() {
-      return !calm && ((pose.frame > START - 3 && pose.frame < START + 2) || pose.frame >= END)
+      return !calm && pose.frame > START - 3 && pose.frame < START + 2
     },
     press(i) {
       machines[i].pressed = 1
