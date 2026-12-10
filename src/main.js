@@ -51,10 +51,10 @@ async function start() {
   const pile = createPile(kinds, daylight, { calm, seed: 11 })
   const film = createFilm(movie, daylight, calm)
   const hud = createHud(el.pin, film, calm)
-  const ribbon = createRibbon()
+  const ribbon = createRibbon(calm)
 
   setUpScroll(opening, ribbon, film)
-  setUpPointer(pile, opening, film)
+  setUpPointer(pile, opening, film, ribbon)
 
   // ---- Sizes ----
   // Sharpness steps. If the page stutters we drop the shadows, then move right.
@@ -72,7 +72,7 @@ async function start() {
     renderer.setSize(W, H, false)
     opening.resize(el.heroPin.clientWidth, el.heroPin.clientHeight)
     pile.resize(el.pile.clientWidth, el.pile.clientHeight)
-    ribbon.resize(el.brush.clientWidth, el.brush.clientHeight)
+    ribbon.resize(el.brush.clientWidth, el.brush.clientHeight, renderer.getPixelRatio())
     film.resize(el.pin.clientWidth, calm ? H : el.pin.clientHeight)
     dirty = true
   }
@@ -132,11 +132,11 @@ async function start() {
     const seeRibbon = visible(rib)
     const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress
     // Nothing changed? Then draw nothing, which saves battery
-    if (!dirty && !moved && !seeHero && !seePile && (!seeFinale || calm)) return
+    if (!dirty && !moved && !seeHero && !seePile && ((!seeFinale && !seeRibbon) || calm)) return
     dirty = false
     lastScroll = scrollY
     lastProgress = ribbon.progress
-    if (now > warmUp && (seeHero || seeFinale || seePile)) watchSpeed(ms)
+    if (now > warmUp && (seeHero || seeRibbon || seeFinale || seePile)) watchSpeed(ms)
 
     renderer.setScissor(0, 0, W, H)
     renderer.clear()
@@ -145,8 +145,8 @@ async function start() {
       draw(opening, el.heroPin.getBoundingClientRect(), hero)
     }
     if (seeRibbon) {
-      ribbon.update(el.brush.getBoundingClientRect().top, W, H)
-      draw(ribbon, { top: 0, height: H }, rib)
+      ribbon.update(dt)
+      draw(ribbon, el.brush.getBoundingClientRect(), rib)
     }
     if (seeFinale) {
       film.update(dt)
@@ -174,8 +174,9 @@ function setUpScroll(opening, ribbon, film) {
   // The brush: scrolling paints the characters. At the end they stay on screen for a moment.
   gsap
     .timeline({ scrollTrigger: { trigger: el.ribbon, start: 'top 45%', end: 'bottom bottom', scrub: 0.5 } })
-    .to(ribbon, { progress: 1, duration: 0.88, ease: 'none' })
-    .to({}, { duration: 0.12 })
+    .to(ribbon, { progress: 1, duration: 0.78, ease: 'none' })
+    .to(ribbon, { reveal: 1, duration: 0.2, ease: 'none' }, 0.6)
+    .to({}, { duration: 0.2 })
 
   // The opening: scrolling flies the camera through the logo
   gsap
@@ -206,27 +207,32 @@ function setUpScroll(opening, ribbon, film) {
     .to({}, { duration: PAUSE_END })
 }
 
-function setUpPointer(pile, opening, film) {
+function setUpPointer(pile, opening, film, ribbon) {
   const p = pile.pointer
-  // The same spot, measured inside the opening screen: -1 to 1
-  const place = (x, y) => {
-    const r = el.heroPin.getBoundingClientRect()
+  // The same spot, measured inside a part of the page: -1 to 1
+  const place = (pin, x, y) => {
+    const r = pin.getBoundingClientRect()
     return { x: ((x - r.left) / r.width) * 2 - 1, y: 1 - ((y - r.top) / r.height) * 2, active: y > r.top && y < r.bottom }
   }
   el.heroPin.addEventListener('click', (e) => {
-    const { x, y } = place(e.clientX, e.clientY)
+    const { x, y } = place(el.heroPin, e.clientX, e.clientY)
     opening.click(x, y)
+  })
+  el.brush.addEventListener('click', (e) => {
+    const { x, y } = place(el.brush, e.clientX, e.clientY)
+    ribbon.click(x, y)
   })
   const move = (x, y) => {
     film.mouse = (x / innerWidth) * 2 - 1
-    Object.assign(opening.pointer, place(x, y))
+    Object.assign(opening.pointer, place(el.heroPin, x, y))
+    Object.assign(ribbon.pointer, place(el.brush, x, y))
     const r = el.pile.getBoundingClientRect()
     if (!p.active) p.fresh = true
     p.x = ((x - r.left) / r.width) * 2 - 1
     p.y = 1 - ((y - r.top) / r.height) * 2
     p.active = y > r.top && y < r.bottom
   }
-  const stop = () => { p.active = opening.pointer.active = false }
+  const stop = () => { p.active = opening.pointer.active = ribbon.pointer.active = false }
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') move(e.clientX, e.clientY) }, { passive: true })
   root.addEventListener('pointerleave', stop)
   const touch = (e) => move(e.touches[0].clientX, e.touches[0].clientY)
