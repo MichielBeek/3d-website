@@ -2,6 +2,7 @@
 // the mouse and burst apart when you click. Scrolling flies the camera through the diamond.
 import * as THREE from 'three'
 import { glowTexture } from './film.js'
+import { showShadows } from './studio.js'
 
 const EMBLEM = 1.4 // the emblem is drawn this much bigger than in the flat logo
 const LIFT = 0.35 // and this much higher, to keep some air above the letters
@@ -53,7 +54,8 @@ export function createLogo(gltf, environment, pin, calm) {
   key.shadow.mapSize.set(1024, 1024)
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 4, bottom: -4, near: 1, far: 22 })
   key.shadow.normalBias = 0.02
-  key.shadow.radius = 4
+  key.shadow.bias = -0.0025 // without this, surfaces cast tiny dots of shadow on themselves
+  key.shadow.radius = 2
   const rim = new THREE.DirectionalLight('#ff0000', 5)
   rim.position.set(6, 2, -5)
   const lamp = new THREE.PointLight('#ff1808', 8, 7) // the light inside the emblem, shining on the letters
@@ -233,7 +235,7 @@ export function createLogo(gltf, environment, pin, calm) {
     pointer,
     dive: 0, // from 0 (looking at the logo) to 1 (flown through the diamond)
     setShadows(on) {
-      key.castShadow = on
+      showShadows(key, on)
     },
     click(x, y) {
       if (calm || this.dive > 0.15) return

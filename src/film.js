@@ -1,11 +1,17 @@
 // The film: five machines come apart and the camera flies through them, until a panel fills the screen.
-// All movement comes from models/film.blend. "pose" is moved by scrolling, see main.js.
+// The machines move as in models/film.blend, and so does the camera, except on the curve below.
+// "pose" is moved by scrolling, see main.js.
 import * as THREE from 'three'
 import { PRODUCTS } from './products.js'
+import { showShadows } from './studio.js'
 
 const FPS = 30
 export const START = 47 // at this frame all machines stand still, closed
 export const SEAM = 202.2 // at this frame a white panel fills the screen: here the film ends and the icons take over
+
+// From the first frame, with all machines in view, the camera swings around to the left in one wide
+// curve, and from the last frame on it flies between the machines as in Blender. These are the places in between.
+const CURVE = { from: START, to: 172, places: [[-1.6, 1.55, 7.35], [-3.5, 1.6, 5.9], [-4.5, 1.25, 4.1], [-4.55, 0.7, 2.6], [-3.9, 0.32, 1.65]] }
 
 const smooth = (x, a, b) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -40,7 +46,8 @@ export function createFilm(gltf, environment, calm) {
   key.shadow.mapSize.set(1024, 1024)
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 })
   key.shadow.normalBias = 0.03
-  key.shadow.radius = 4
+  key.shadow.bias = -0.0025 // without this, surfaces cast tiny dots of shadow on themselves
+  key.shadow.radius = 2
   const rim = new THREE.DirectionalLight('#ff0000', 2.4)
   rim.position.set(6, 3, -5)
   const low = new THREE.DirectionalLight('#ff0000', 0.6)
@@ -93,6 +100,40 @@ export function createFilm(gltf, environment, calm) {
   const fov = camera.fov
   const pose = { frame: 0 }
   let time = 0
+
+  // ---- The curve of the camera ----
+  // Where the camera is in Blender: its place, and which way it looks (in radians: to the left, and up)
+  const inBlender = (frame) => {
+    mixer.setTime(frame / FPS)
+    const angle = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+    return { place: camera.position.clone(), ahead: camera.getWorldDirection(new THREE.Vector3()), turn: angle.y, tilt: angle.x }
+  }
+  const first = inBlender(CURVE.from)
+  const end = inBlender(CURVE.to)
+  // A few places past the end, so the curve runs straight into the rest of the flight
+  const beyond = [8, 16].map((n) => inBlender(CURVE.to + n).place)
+  const curve = new THREE.CatmullRomCurve3([first.place, ...CURVE.places.map((p) => new THREE.Vector3(...p)), end.place, ...beyond])
+  const steps = curve.points.length - 1
+  curve.arcLengthDivisions = steps * 100
+  const lengths = curve.getLengths()
+  const part = lengths[(steps - beyond.length) * 100] / curve.getLength() // how much of it we use
+  // It starts standing still, and speeds up until it's as fast as the flight after it
+  const pace = (inBlender(CURVE.to + 1).place.distanceTo(end.place) * (CURVE.to - CURVE.from)) / (part * curve.getLength())
+  // At first it keeps looking at the same spot, the middle of the row. Later it turns into the flight.
+  const middle = first.place.clone().addScaledVector(first.ahead, -first.place.z / first.ahead.z)
+  const angle = new THREE.Euler(0, 0, 0, 'YXZ')
+  function swing(frame) {
+    if (frame <= CURVE.from || frame >= CURVE.to) return
+    const t = (frame - CURVE.from) / (CURVE.to - CURVE.from)
+    const gone = t * t * (3 - 2 * t) + pace * t * t * (t - 1)
+    curve.getPointAt(gone * part, camera.position)
+    camera.lookAt(middle)
+    angle.setFromQuaternion(camera.quaternion)
+    const turned = smooth(gone, 0.42, 1)
+    angle.x = THREE.MathUtils.lerp(angle.x, end.tilt, turned)
+    angle.y = THREE.MathUtils.lerp(angle.y, end.turn, turned)
+    camera.quaternion.setFromEuler(angle)
+  }
 
   // For the mouse: every machine gets its own holder, so it can move without disturbing the film
   mixer.setTime(START / FPS)
@@ -158,11 +199,12 @@ export function createFilm(gltf, environment, calm) {
       return { x: ((x0 + 1) / 2) * w - pad, y: ((1 - y1) / 2) * h - pad, w: ((x1 - x0) / 2) * w + pad * 2, h: ((y1 - y0) / 2) * h + pad * 2 }
     },
     setShadows(on) {
-      key.castShadow = on
+      showShadows(key, on)
     },
     update(dt) {
       if (!calm) time += dt
       mixer.setTime(Math.min(pose.frame, last - 0.01) / FPS)
+      swing(pose.frame)
       // The machine under the mouse grows and turns along with it; the others float a little
       const ease = 1 - Math.exp(-9 * dt)
       idle += ((this.ready ? 1 : 0) - idle) * (1 - Math.exp(-5 * dt))

@@ -102,11 +102,39 @@ async function start() {
   }
   const visible = (r) => r.bottom > 0 && r.top < H
 
+  // ---- Get everything ready while you look at the logo ----
+  // The first time a scene is drawn, the graphics card needs a moment to prepare. Without this the page
+  // would freeze when you get there.
+  const ready = []
+  async function prepare() {
+    for (const view of [ribbon, film, icons, pile]) {
+      await renderer.compileAsync(view.scene, view.camera)
+      ready.push(view)
+    }
+  }
+  // Draws a whole scene inside a single pixel
+  function drawOnce({ scene, camera }) {
+    const skipped = []
+    scene.traverse((o) => { if (o.frustumCulled) skipped.push(o) })
+    for (const o of skipped) o.frustumCulled = false
+    renderer.setScissor(0, 0, 1, 1)
+    renderer.render(scene, camera)
+    for (const o of skipped) o.frustumCulled = true
+    dirty = true
+  }
+  prepare().catch((error) => console.warn('Could not prepare the scenes:', error))
+
   // ---- Keep it smooth on slower computers ----
   let frames = 0
   let total = 0
+  let slowest = 0 // how slow it was with everything on
+  let settled = false
+  const useShadows = (on) => {
+    shadows = on
+    for (const view of [opening, pile, film, icons]) view.setShadows(on)
+  }
   function watchSpeed(ms) {
-    if (ms > 100) return // tab was hidden or page was loading
+    if (settled || ms > 100) return // over 100: tab was hidden or page was loading
     frames++
     total += ms
     if (frames < 60) return
@@ -114,10 +142,17 @@ async function start() {
     frames = total = 0
     if (average < 22) return
     if (shadows) {
-      shadows = false
-      for (const view of [opening, pile, film, icons]) view.setShadows(false)
+      slowest = average
+      useShadows(false)
     } else if (level < SHARPNESS.length - 1) {
       level++
+      resize()
+    } else if (average > slowest * 0.85) {
+      // It made no difference: the browser itself is holding back, to save battery for example.
+      // Then it might as well look good.
+      settled = true
+      level = 0
+      useShadows(true)
       resize()
     }
   }
@@ -146,6 +181,7 @@ async function start() {
     el.finale.classList.toggle('second', second)
     const seeRibbon = visible(rib)
     const moved = scrollY !== lastScroll || ribbon.progress !== lastProgress
+    if (ready.length) drawOnce(ready.shift())
     // Nothing changed? Then draw nothing, which saves battery
     if (!dirty && !moved && !seeHero && !seePile && ((!seeFinale && !seeRibbon && !seeIcons) || calm)) return
     dirty = false

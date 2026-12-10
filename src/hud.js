@@ -10,7 +10,7 @@ export function createHud(pin, view, items, calm) {
   hud.hidden = true
   const tip = document.createElement('div')
   tip.className = 'tip'
-  tip.id = `tip-${pin.parentElement.id}`
+  tip.id = `tip-${items[0].name}`
   tip.role = 'tooltip'
   const title = tip.appendChild(document.createElement('strong'))
   const text = tip.appendChild(document.createElement('p'))

@@ -2,6 +2,13 @@
 // "red" says how strong the red lamps are; the products get less of it, so their own colours show.
 import * as THREE from 'three'
 
+// Turns the shadows of a lamp on or off. Not with castShadow: then the graphics card would have to
+// prepare everything again, and the page would freeze for a moment.
+export function showShadows(lamp, on) {
+  lamp.shadow.intensity = on ? 1 : 0
+  lamp.shadow.autoUpdate = on
+}
+
 export function createStudio(renderer, red = 1) {
   const room = new THREE.Scene()
   const shell = new THREE.Mesh(

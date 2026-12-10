@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { createMachines } from './machines.js'
 import { createPhysics } from './physics.js'
+import { showShadows } from './studio.js'
 
 const STEP = 1 / 120 // the physics runs in small, steady steps
 const GLIDE = 20 // how closely the picture follows the physics; lower is smoother
@@ -23,7 +24,8 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
   key.shadow.mapSize.set(1024, 1024)
   Object.assign(key.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 22 })
   key.shadow.normalBias = 0.03
-  key.shadow.radius = 5
+  key.shadow.bias = -0.0025 // without this, surfaces cast tiny dots of shadow on themselves
+  key.shadow.radius = 2
   // Red light from behind and below, which gives every edge a red glow
   const rim = new THREE.DirectionalLight('#ff0000', 2.4)
   rim.position.set(6, 1.5, -5)
@@ -98,7 +100,7 @@ export function createPile(kinds, environment, { calm = false, seed = 11 } = {})
     bodies,
     physics,
     setShadows(on) {
-      key.castShadow = on
+      showShadows(key, on)
     },
     update(dt) {
       spare = Math.min(spare + dt, 0.05)

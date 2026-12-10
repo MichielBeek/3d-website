@@ -353,7 +353,7 @@ export function createRibbon(calm) {
       const tan = Math.tan((FOV * Math.PI) / 360)
       far = Math.max((wide ? 2.4 : 1.2) / (2 * tan * camera.aspect), (wide ? 1.7 : 2.45) / (2 * tan))
       // The word stands a bit above the middle, so the title has room
-      camera.setViewOffset(w, h, wide ? -w * 0.05 : 0, h * (wide ? 0.08 : 0.11), w, h)
+      camera.setViewOffset(w, h, wide ? -w * 0.05 : 0, h * (wide ? 0.08 : 0.145), w, h)
       uniforms.uPixels.value = (h * pixelRatio) / (2 * tan)
     },
     update(dt) {

@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { glowTexture } from './film.js'
 import { ICONS } from './products.js'
+import { showShadows } from './studio.js'
 
 const FOV = 28
 const SPREAD = 1.6 // how far the parts lie apart at the start
@@ -17,7 +18,6 @@ const FLIGHT = {
     [0.12, [-2.6, 0, 3.4], 62, -4],
     [0.28, [-0.5, 0.2, 4.3], 82, -2],
     [0.45, [0.8, 0.3, '30%'], 93, -2],
-    [0.7, [0.6, 0.15, '69%'], 92, -0.5],
     [1, [0, 0, '100%'], 90, 0],
   ],
   column: [ // narrow screens: the icons stand below each other
@@ -25,7 +25,6 @@ const FLIGHT = {
     [0.12, [-1.5, 2, 2.1], 62, -6],
     [0.28, [-0.3, 0.8, 3], 82, -3],
     [0.45, [0.4, 0.1, '28%'], 92, -2],
-    [0.7, [0.3, 0, '68%'], 91, -0.5],
     [1, [0, 0, '100%'], 90, 0],
   ],
 }
@@ -54,7 +53,8 @@ export function createIcons(gltf, environment, calm) {
   key.shadow.mapSize.set(1024, 1024)
   Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 28 })
   key.shadow.normalBias = 0.02
-  key.shadow.radius = 4
+  key.shadow.bias = -0.0025 // without this, surfaces cast tiny dots of shadow on themselves
+  key.shadow.radius = 2
   const rim = new THREE.DirectionalLight('#ff0000', 3.2)
   rim.position.set(5, 3, -5)
   const low = new THREE.DirectionalLight('#ff0000', 1.3)
@@ -224,7 +224,7 @@ export function createIcons(gltf, environment, calm) {
       return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
     },
     setShadows(on) {
-      key.castShadow = on
+      showShadows(key, on)
     },
     resize(w, h) {
       // Next to each other, or below each other on a narrow screen

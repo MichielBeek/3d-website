@@ -72,6 +72,7 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 #hero, #finale { background-attachment: fixed; }
 #hero { height: 250vh; background-image: radial-gradient(60vmax 45vmax at 50% 42%, rgb(130 0 0 / calc(var(--glow) * 0.6)), rgb(50 0 0 / calc(var(--glow) * 0.45)) 45%, transparent); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The height decides how much scrolling the film and the icons take: 2.46vh for every step of the timeline in main.js */
 #finale { --glow: 0.3; height: 864vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
@@ -117,21 +118,20 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 }
 /* Four corner brackets: faint at rest, closing in on the machine you point at */
 .hotspot::before {
-  --c: #f00;
-  --l: 14px;
   content: '';
   position: absolute;
   inset: -6px;
   opacity: 0.4;
-  background:
-    linear-gradient(var(--c) 0 0) 0 0 / var(--l) 1px, linear-gradient(var(--c) 0 0) 0 0 / 1px var(--l),
-    linear-gradient(var(--c) 0 0) 100% 0 / var(--l) 1px, linear-gradient(var(--c) 0 0) 100% 0 / 1px var(--l),
-    linear-gradient(var(--c) 0 0) 0 100% / var(--l) 1px, linear-gradient(var(--c) 0 0) 0 100% / 1px var(--l),
-    linear-gradient(var(--c) 0 0) 100% 100% / var(--l) 1px, linear-gradient(var(--c) 0 0) 100% 100% / 1px var(--l);
-  background-repeat: no-repeat;
+  border: 14px solid transparent;
+  border-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none' stroke='%23f00'><path d='M.5 14V.5H14M26 .5H39.5V14M39.5 26V39.5H26M14 39.5H.5V26'/></svg>") 14;
   transition: inset 0.3s cubic-bezier(0.2, 0.9, 0.2, 1), opacity 0.2s;
 }
-.hotspot.on::before { --c: #fff; --l: 22px; inset: -12px; opacity: 1; }
+.hotspot.on::before {
+  inset: -12px;
+  opacity: 1;
+  border-width: 22px;
+  border-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60' fill='none' stroke='%23fff'><path d='M.5 22V.5H22M38 .5H59.5V22M59.5 38V59.5H38M22 59.5H.5V38'/></svg>") 22;
+}
 .hotspot:focus-visible { outline: 2px solid #fff; outline-offset: 16px; }
 .tip, .leader { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
 .open .tip, .open .leader { visibility: visible; }
@@ -222,7 +222,7 @@ footer a { color: inherit; }
 .no-webgl #icons .pin { position: relative; height: auto; padding: var(--gutter); display: grid; gap: 1rem; }
 .no-webgl .name { position: static; }
 .still #hero { height: auto; }
-.still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 60vh var(--gutter) var(--gutter); display: grid; gap: 2rem; }
+.still #finale .pin { position: relative; height: auto; min-height: 100vh; padding: 78vh var(--gutter) var(--gutter); display: grid; align-content: start; gap: 2rem; }
 .still .caption { position: static; opacity: 1; max-width: 24ch; font-size: clamp(1.4rem, 2.4vw, 2.2rem); }
 .no-webgl #stage, .no-webgl .hud { display: none; }
 .no-webgl .pile { background: var(--ink) url('/pile.webp') right center / auto min(90vh, 100vw) no-repeat; }
