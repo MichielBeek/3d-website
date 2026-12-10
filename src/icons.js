@@ -7,17 +7,32 @@ import { ICONS } from './products.js'
 
 const FOV = 28
 const SPREAD = 1.6 // how far the parts lie apart at the start
-// Where the camera flies: [progress, its place, what it looks at]. A place is [along the row, across it,
-// towards you]; -1 is the first icon, 1 the last. Before this it starts right against a cushion of the
-// headset, which then fills the screen, and it ends in front of everything.
-const FLIGHT = [
-  [0, [1.3, 0.9, 1.5], [0.8, 0, -0.3]],
-  [0.22, [0.85, 0.2, 1.9], [0.1, 0.1, -0.4]],
-  [0.42, [0, 0.25, 1.9], [-0.75, 0, -0.4]],
-  [0.58, [-0.65, 0.4, 3.6], [-0.4, 0.1, -0.1]],
-  [1, [0, 0, null], [0, 0, 0]], // null: just far enough to see all three
-]
-const CUSHION = 'Headset_07' // the part that fills the screen at the start
+// Where the camera flies: [progress, its place, how far it has turned to the left, how far it looks up].
+// 0 degrees is looking along the row to the right, 90 is looking straight at it. It goes on exactly as the
+// film ends: flying to the right and turning left. After that it glides out until you see all three icons.
+// A distance written as 'x%' is a part of the distance at the end.
+const FLIGHT = {
+  row: [
+    [0, [-4.2, 0.1, 2.6], 37, -8],
+    [0.12, [-2.6, 0, 3.4], 62, -4],
+    [0.28, [-0.5, 0.2, 4.3], 82, -2],
+    [0.45, [0.8, 0.3, '30%'], 93, -2],
+    [0.7, [0.6, 0.15, '69%'], 92, -0.5],
+    [1, [0, 0, '100%'], 90, 0],
+  ],
+  column: [ // narrow screens: the icons stand below each other
+    [0, [-2.4, 2.6, 2], 37, -8],
+    [0.12, [-1.5, 2, 2.1], 62, -6],
+    [0.28, [-0.3, 0.8, 3], 82, -3],
+    [0.45, [0.4, 0.1, '28%'], 92, -2],
+    [0.7, [0.3, 0, '68%'], 91, -0.5],
+    [1, [0, 0, '100%'], 90, 0],
+  ],
+}
+// The speed at the cut, so you don't feel it
+const START_SPEED = { x: 14, turn: 280 }
+const CUSHION = 'Headset_07' // the part that fills the screen at the start, and then shoots away
+const AWAY = 0.34 // by then it has reached its place between the other parts
 const OPEN = 0.5 // from here on the parts come together
 const CLOSED = 0.97
 const WIDE = 44 // the lens inside the parts
@@ -112,28 +127,53 @@ export function createIcons(gltf, environment, calm) {
   const tan = (degrees) => Math.tan((degrees * Math.PI) / 360)
 
   // ---- The flight: one smooth line through all the places ----
-  const spline = (pick, s) => {
-    let i = FLIGHT.findIndex((f) => f[0] >= s)
-    i = Math.max(0, i - 1)
-    const at = (k) => pick(FLIGHT[Math.min(FLIGHT.length - 1, Math.max(0, k))])
-    const when = (k) => FLIGHT[Math.min(FLIGHT.length - 1, Math.max(0, k))][0]
-    const slope = (k) => (k <= 0 || k >= FLIGHT.length - 1 ? 0 : (at(k + 1) - at(k - 1)) / (when(k + 1) - when(k - 1)))
+  // "pick" takes one number out of a line of the flight, "first" is how fast that number changes at the start
+  const spline = (pick, s, first = null) => {
+    const keys = column ? FLIGHT.column : FLIGHT.row
+    const end = keys.length - 1
+    const i = Math.max(0, keys.findIndex((f) => f[0] >= s) - 1)
+    const at = (k) => pick(keys[k])
+    const when = (k) => keys[k][0]
+    const step = (k) => (at(k + 1) - at(k)) / (when(k + 1) - when(k))
+    const slope = (k) => {
+      if (k === 0) return first ?? step(0)
+      if (k === end) return 0
+      // The smallest of both sides, so it never swings past a place
+      const [a, b] = [step(k - 1), step(k)]
+      return a * b <= 0 ? 0 : (2 * a * b) / (a + b)
+    }
     const size = when(i + 1) - when(i)
     const u = clamp((s - when(i)) / size)
     const v = u * u
     const w = v * u
     return (2 * w - 3 * v + 1) * at(i) + (w - 2 * v + u) * size * slope(i) + (3 * v - 2 * w) * at(i + 1) + (w - v) * size * slope(i + 1)
   }
-  const aim = new THREE.Vector3()
-  const put = (target, n, s) => {
-    const [along, across, depth] = [0, 1, 2].map((k) => spline((f) => f[n][k] ?? far, s))
-    return column ? target.set(across, 0.2 - along * 3.05, depth) : target.set(along * 2.95, across, depth)
+  const distance = (z) => (typeof z === 'string' ? (parseFloat(z) / 100) * far : z)
+  const pose = { position: new THREE.Vector3(), turn: 0, tilt: 0 }
+  function look(s) {
+    pose.position.set(spline((f) => f[1][0], s, START_SPEED.x), spline((f) => f[1][1], s), spline((f) => distance(f[1][2]), s))
+    pose.turn = THREE.MathUtils.degToRad(spline((f) => f[2], s, START_SPEED.turn))
+    pose.tilt = THREE.MathUtils.degToRad(spline((f) => f[3], s))
+    return pose
   }
   const cushion = scene.getObjectByName(CUSHION)
+  const cushionOwner = icons.find(({ parts }) => parts.some(({ o }) => o === cushion))
   cushion.geometry.computeBoundingBox()
   const middle = cushion.geometry.boundingBox.getCenter(new THREE.Vector3())
   const thick = cushion.geometry.boundingBox.max.x - middle.x
   const there = new THREE.Vector3()
+  // The cushion starts right in front of the lens and flies ahead of the camera to its place
+  function shoot(s) {
+    if (calm || s >= AWAY) return
+    const left = (1 - s / AWAY) ** 2
+    const { position, turn, tilt } = look(0)
+    there.set(Math.cos(turn) * Math.cos(tilt), Math.sin(tilt), -Math.sin(turn) * Math.cos(tilt)).multiplyScalar(thick + 0.2).add(position)
+    cushionOwner.holder.updateWorldMatrix(true, false)
+    cushion.parent.worldToLocal(there)
+    cushion.rotation.set(cushion.rotation.x * (1 - left), THREE.MathUtils.lerp(cushion.rotation.y, turn - cushionOwner.holder.rotation.y, left), cushion.rotation.z * (1 - left))
+    there.sub(corner.copy(middle).applyEuler(cushion.rotation))
+    cushion.position.lerp(there, left)
+  }
   // The icons stand next to each other, or below each other on a narrow screen. When the camera
   // has backed out they're small, so then they stand further apart.
   const line = () => icons.forEach(({ spot }, i) => {
@@ -141,24 +181,9 @@ export function createIcons(gltf, environment, calm) {
     spot.position.set(column ? 0 : (i - 1) * 2.95 * apart, column ? (1 - i) * 3.05 * apart + 0.2 : 0.25, 0)
   })
   function fly(s) {
-    put(camera.position, 1, s)
-    put(aim, 2, s)
-    // At first straight back from the cushion, and from there into the flight
-    const away = smooth((s - 0.06) / 0.18)
-    if (away < 1) {
-      cushion.updateWorldMatrix(true, false)
-      there.copy(middle)
-      there.x += thick + 0.16 + 1.2 * (1 - (1 - clamp(s / 0.12)) ** 2)
-      cushion.localToWorld(there)
-      camera.position.lerp(there, 1 - away)
-      aim.lerp(cushion.localToWorld(there.copy(middle)), 1 - away)
-    }
-    if (column) { // the whole column stands a little above the middle
-      const end = smooth((s - 0.6) / 0.4)
-      camera.position.y -= 0.2 * end
-      aim.y -= 0.2 * end
-    }
-    camera.lookAt(aim)
+    const { position, turn, tilt } = look(s)
+    camera.position.copy(position)
+    camera.rotation.set(tilt, turn - Math.PI / 2, 0, 'YXZ')
     camera.fov = THREE.MathUtils.lerp(WIDE, FOV, smooth((s - 0.42) / 0.58))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -260,6 +285,7 @@ export function createIcons(gltf, environment, calm) {
         if (icon.glow) icon.glow.emissiveIntensity = 0.6 + 1.2 * done + Math.sin(time * 2.2 + i) * 0.6 * done + icon.flash * 5 + a * 1.2
       })
       fly(this.progress)
+      shoot(this.progress)
     },
   }
 }

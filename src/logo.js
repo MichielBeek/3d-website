@@ -157,30 +157,10 @@ export function createLogo(gltf, environment, pin, calm) {
   sparks.frustumCulled = false
   scene.add(sparks)
 
-  // ---- Markers: numbers on the blocks near the mouse, joined by thin lines ----
-  const MARKS = 4
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('class', 'marks')
-  svg.setAttribute('aria-hidden', 'true')
-  const line = svg.appendChild(document.createElementNS(ns, 'path'))
-  const marks = Array.from({ length: MARKS }, () => {
-    const g = svg.appendChild(document.createElementNS(ns, 'g'))
-    const cross = g.appendChild(document.createElementNS(ns, 'path'))
-    cross.setAttribute('d', 'M-6 0H6M0 -6V6')
-    const label = g.appendChild(document.createElementNS(ns, 'text'))
-    label.setAttribute('x', 11)
-    label.setAttribute('y', -6)
-    return { g, label, block: null }
-  })
-  pin.append(svg)
-
   const pointer = { x: 0, y: 0, active: false }
   const aim = new THREE.Vector3(99, 99, 0)
   const p = new THREE.Vector3()
   const turned = new THREE.Quaternion()
-  let W = 1
-  let H = 1
   let home = 14
   let time = 0
   let spin = -0.5 // how far the emblem has turned
@@ -191,8 +171,6 @@ export function createLogo(gltf, environment, pin, calm) {
   let power = 0
   let look = 0
   let lookY = 0
-  let pick = 0
-  let marked = 0
   let overEmblem = false
   let overLetter = -1
   const waveFrom = new THREE.Vector3().copy(halo.position)
@@ -247,31 +225,6 @@ export function createLogo(gltf, environment, pin, calm) {
   if (!calm) {
     for (const b of blocks) b.pos.addScaledVector(b.far, 2.4)
     letters.concat(tag).forEach((l) => l.pos.add(p.set(0, -2.5, 3)))
-  }
-
-  function updateMarks(dt, dive) {
-    marked += ((overEmblem && !dive ? 1 : 0) - marked) * (1 - Math.exp(-9 * dt))
-    svg.style.opacity = marked.toFixed(3)
-    if (marked < 0.01) return
-    pick -= dt
-    if (overEmblem && pick <= 0) {
-      pick = 0.3
-      const near = blocks.slice().sort((a, b) => b.near - a.near).slice(0, MARKS)
-      // Blocks that were already marked keep their marker
-      const fresh = near.filter((b) => !marks.some((m) => m.block === b))
-      for (const m of marks) if (!near.includes(m.block)) m.block = fresh.shift() ?? m.block
-    }
-    let d = ''
-    marks.forEach((m, i) => {
-      if (!m.block) return
-      emblem.localToWorld(p.copy(m.block.pos)).project(camera)
-      const x = ((p.x + 1) / 2) * W
-      const y = ((1 - p.y) / 2) * H
-      m.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`)
-      m.label.textContent = String(Math.round(blocks.indexOf(m.block) + m.block.heat * 60)).padStart(2, '0')
-      d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`
-    })
-    line.setAttribute('d', d ? `${d}Z` : '')
   }
 
   return {
@@ -428,16 +381,12 @@ export function createLogo(gltf, environment, pin, calm) {
       wave.scale.setScalar(1 + (1 - (1 - w) ** 3) * 5)
       wave.material.opacity = (1 - w) * 0.7
       sparks.position.y = (time * 0.07) % 1
-      updateMarks(dt, d > 0.15)
     },
     resize(w, h) {
-      W = w
-      H = h
       camera.aspect = w / h
       const size = 2 * Math.tan(THREE.MathUtils.degToRad(14))
       home = Math.max(HEIGHT / 0.7 / size, WIDTH / 0.84 / size / camera.aspect)
       camera.updateProjectionMatrix()
-      svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
     },
   }
 }

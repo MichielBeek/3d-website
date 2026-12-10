@@ -248,22 +248,36 @@ function setUpScroll(opening, ribbon, film, icons) {
   // The numbers are frames, the same ones as in Blender's timeline. At the start the film pauses
   // for a while, so you can point at the machines. At the seam a panel fills the screen and the light
   // goes out for a moment. When it's back, you're looking at a part of the headset.
-  const PAUSE = 45
-  const CUT = SEAM + PAUSE
+  const PAUSE = 15
+  // After the pause the machines quickly come apart, and just before the seam the film slows down,
+  // so the camera turns calmly from one scene into the other. Between those it plays one frame per step.
+  const APART = 90 // frame
+  const SLOW = 180 // frame
+  const START_TIME = START + PAUSE
+  const APART_TIME = START_TIME + 24
+  const SLOW_TIME = APART_TIME + SLOW - APART
+  const slowing = (SEAM - SLOW) / 0.75
+  const CUT = SLOW_TIME + slowing
+  // Starts calmly and ends at the speed of the part after it
+  const pull = 24 / (APART - START)
+  const away = (t) => t * t * (3 - 2 * t) + pull * t * t * (t - 1)
+  const brake = (t) => (t - t * t / 4) / 0.75 // ends at half the speed
   const show = { opacity: 1, duration: 12, ease: 'power1.inOut' }
   const hide = { opacity: 0, duration: 12, ease: 'power1.inOut' }
   gsap
     .timeline({ scrollTrigger: { trigger: el.finale, start: 'top 60%', end: 'bottom bottom', scrub: 0.5 } })
     .to(pose, { frame: START, duration: START, ease: 'none' }, 0)
-    .to(pose, { frame: SEAM, duration: SEAM - START, ease: 'none' }, START + PAUSE)
+    .to(pose, { frame: APART, duration: 24, ease: away }, START_TIME)
+    .to(pose, { frame: SLOW, duration: SLOW - APART, ease: 'none' }, APART_TIME)
+    .to(pose, { frame: SEAM, duration: slowing, ease: brake }, SLOW_TIME)
     .to('.caption', show, 30)
-    .to('.caption', hide, START + PAUSE + 8)
-    .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, 50 + PAUSE)
+    .to('.caption', hide, START_TIME + 3)
+    .to('#finale', { '--glow': 1, duration: 60, ease: 'sine.inOut' }, START_TIME)
     .to('#finale .blackout', { opacity: 1, duration: 1, ease: 'power1.in' }, CUT - 1)
     .to('#finale .blackout', { opacity: 0, duration: 2.5, ease: 'power1.out' }, CUT)
-    // The camera flies through the loose parts of the icons, backs out while everything comes
+    // The camera flies on between the loose parts of the icons, glides out while everything comes
     // together, and then they wait for the mouse
-    .to(icons, { progress: 1, duration: 186, ease: 'none' }, CUT)
+    .to(icons, { progress: 1, duration: 93, ease: 'none' }, CUT)
     .to({}, { duration: 36 })
 }
 

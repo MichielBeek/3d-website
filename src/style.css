@@ -71,13 +71,8 @@ h2 { font-size: clamp(2.1rem, 5.4vw, 5.5rem); max-width: 12ch; }
 /* The glow stays still behind the 3D while these two sections scroll */
 #hero, #finale { background-attachment: fixed; }
 #hero { height: 250vh; background-image: radial-gradient(60vmax 45vmax at 50% 42%, rgb(130 0 0 / calc(var(--glow) * 0.6)), rgb(50 0 0 / calc(var(--glow) * 0.45)) 45%, transparent); }
-/* Numbers and thin lines on the blocks of the logo */
-.marks { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; fill: none; stroke: #fff; }
-.marks > path { stroke-width: 0.75; opacity: 0.6; }
-.marks g path { stroke-width: 1.5; }
-.marks text { font: 600 13px 'Instrument Sans Variable', sans-serif; fill: #fff; stroke: none; font-variant-numeric: tabular-nums; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#finale { --glow: 0.3; height: 1195vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
+#finale { --glow: 0.3; height: 864vh; background-color: var(--deep); background-image: radial-gradient(75vmax 50vmax at 50% 55%, rgb(130 0 0 / calc(var(--glow) * 0.8)), transparent); }
 .pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
 .caption {
   position: absolute;
