@@ -157,7 +157,7 @@ html:not(.still) .name { display: none; }
 
 @media (max-width: 700px) {
   .caption { right: var(--gutter); left: var(--gutter); }
-  .caption .sub { font-size: 11vw; }
+  .caption .sub { font-size: 10vw; white-space: nowrap; }
   /* Five machines side by side leave no room, so their names stand upright */
   .hud.products .label { writing-mode: vertical-rl; rotate: 180deg; }
 }

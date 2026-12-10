@@ -169,7 +169,7 @@ export function createFilm(gltf, environment, calm) {
     const zoomOut = Math.max(1, (1.25 + row * 0.5) / camera.aspect) * closer * small
     camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * zoomOut))
     // While the whole row stands still it sits lower, which leaves the top for the big title
-    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.06 : 0.315) * row, W, H)
+    camera.setViewOffset(W, H, 0, -H * (camera.aspect < 0.8 ? 0.25 : 0.315) * row, W, H)
   }
 
   return {

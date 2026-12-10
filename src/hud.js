@@ -31,9 +31,10 @@ export function createHud(pin, view, items, kind) {
     b.addEventListener('pointerleave', () => { if (over === i) over = -1 })
     b.addEventListener('focus', () => { if (b.matches(':focus-visible')) focus = i })
     b.addEventListener('blur', () => { if (focus === i) focus = -1 })
-    b.addEventListener('click', (e) => {
+    b.addEventListener('click', () => {
+      // Not only for touch: Safari on iPhone doesn't say what kind of click this is
       view.press(i)
-      if (e.pointerType === 'touch') focus = i
+      focus = i
     })
     return b
   })
@@ -45,9 +46,10 @@ export function createHud(pin, view, items, kind) {
     label.ariaHidden = 'true'
     label.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') over = i })
     label.addEventListener('pointerleave', () => { if (over === i) over = -1 })
-    label.addEventListener('click', (e) => {
+    label.addEventListener('click', () => {
+      // Not only for touch: Safari on iPhone doesn't say what kind of click this is
       view.press(i)
-      if (e.pointerType === 'touch') focus = i
+      focus = i
     })
     return label
   })
